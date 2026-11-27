@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -187,7 +187,7 @@ async function pdfLines(file) {
   for (let n = 1; n <= Math.min(pdf.numPages, 8); n++) {
     const page = await pdf.getPage(n);
     const items = (await page.getTextContent()).items.filter((it) => it.str.trim())
-      .map((it) => ({ s: it.str.replace(/\s+/g, ' ').trim(), x: it.transform[4], y: it.transform[5], w: it.width }));
+      .map((it) => ({ s: it.str.replace(/\s+/g, ' ').trim(), x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[0]) || 8, sp: /\s$/.test(it.str), ps: /^\s/.test(it.str) }));
     items.sort((a, b) => b.y - a.y || a.x - b.x);
     const rows = [];
     for (const it of items) {
@@ -195,7 +195,18 @@ async function pdfLines(file) {
       if (row) row.items.push(it); else rows.push({ y: it.y, items: [it] });
     }
     rows.sort((a, b) => b.y - a.y);
-    for (const r of rows) lines.push(r.items.sort((a, b) => a.x - b.x).map((i) => i.s).join(' '));
+    // Entre trozos se pone espacio solo si hay hueco: algunos PDF (Curenergía) parten las palabras
+    // en cada letra con tilde («energ» «í» «a»), y unirlas siempre con espacio las rompería.
+    for (const r of rows) {
+      const its = r.items.sort((a, b) => a.x - b.x);
+      let line = '';
+      its.forEach((it, i) => {
+        const prev = its[i - 1];
+        const gap = prev ? it.x - (prev.x + prev.w) : 0;
+        line += !prev ? it.s : (gap > Math.max(0.8, it.h * 0.18) || prev.sp || it.ps ? ' ' : '') + it.s;
+      });
+      lines.push(line);
+    }
   }
   return lines;
 }
@@ -274,7 +285,8 @@ function parseBillLines(lines) {
   out.pvpc = /pvpc|precio voluntario|comercializador(?:a)? de (?:último recurso|referencia)/i.test(text);
 
   // Factura conjunta luz + gas: se lee solo la parte de electricidad
-  const gasLine = lines.findIndex((l) => /t[ée]rmino fijo|consumo gas|gas natural .*contrato/i.test(l));
+  // (con importes de gas: «Total gas natural», «Consumo gas»; no basta con que se mencione el gas)
+  const gasLine = lines.findIndex((l) => /total\s+gas|consumo\s+gas/i.test(l));
   let scope = { from: 0, to: lines.length };
   if (gasLine >= 0) {
     const eStart = lines.findIndex((l) => /electricidad/i.test(l) && /contrato|del\s+\d/i.test(l));
@@ -289,7 +301,7 @@ function parseBillLines(lines) {
     || text.match(/factura\s*n(?:[º°o.]|úm(?:ero)?\.?)\s*:?\s*([A-Z0-9][A-Z0-9\-\/]{4,})/i);
   out.number = num?.[1] ?? '';
   for (const l of lines) {
-    if (!/fecha\s+(?:de\s+)?(?:emisi[oó]n|factura|expedici[oó]n)/i.test(l)) continue;
+    if (!/fecha\s+(?:de\s+)?(?:emisi[oó]n|factura|expedici[oó]n)|emitida\s+el/i.test(l)) continue;
     const d = datesIn(l)[0];
     if (d) { out.issued = d.iso; break; }
   }
@@ -338,7 +350,12 @@ function parseBillLines(lines) {
   const KWH = '(\\d{1,3}(?:\\.\\d{3})*(?:,\\d{1,3})?|\\d+(?:,\\d{1,3})?)\\s*kWh(?!\\s*\\/)';
   const notKwh = /€\s*\/\s*kWh|lectura|lect\.|contador|anterior|actual|media|promedio|hist[óo]ric|año|mes\b|equivalente|emisi|co2|ahorr/i;
   const per = (re) => {
+    // «Consumo en P1: 53 kWh» (Curenergía y otras), aunque la línea lleve también la lectura
+    const n = re.match(/P(\d)/)[1];
+    const direct = st.match(new RegExp(`consumo\\s+(?:en\\s+)?(?:el\\s+)?(?:periodo\\s+)?P${n}\\b[^\\n€\\d]{0,20}${KWH}`, 'i'));
+    if (direct) return kwNum(direct[1]);
     for (const l of sl) {
+      if (/lectura/i.test(l)) continue;
       if (notKwh.test(l) && !/consumo/i.test(l)) continue;
       const m = l.match(new RegExp(`(?:${re})[^\\n€]{0,30}?${KWH}`, 'i'));
       if (m && !/€\s*\/\s*kWh/i.test(l.slice(m.index, m.index + m[0].length + 4))) return kwNum(m[1]);
@@ -355,8 +372,21 @@ function parseBillLines(lines) {
     if (/impuesto|hidrocarburo|peaje|cargo|gas/i.test(l)) continue;
     for (const m of l.matchAll(new RegExp(`${KWH}\\s*[x×*]?\\s*\\d+,\\d+\\s*€?\\s*\\/\\s*kWh`, 'gi'))) { billed += kwNum(m[1]); billedN++; }
   }
-  const sumP = ['p1', 'p2', 'p3'].reduce((a, k) => a + (out.kwh[k] || 0), 0);
+  let sumP = ['p1', 'p2', 'p3'].reduce((a, k) => a + (out.kwh[k] || 0), 0);
   out.kwhTotal = labelled ? kwNum(labelled[1]) : sumP || (billedN ? round2(billed) : null);
+  // Si no cuadran, por las líneas de detalle «P1 (punta): 31 kWh x 0,03 €/kWh»: salen una vez por
+  // peajes, otra por cargos… (y otra por cada tramo de precios), así que se divide por las veces que
+  // se repite el total.
+  if (out.kwhTotal && Math.abs(sumP - out.kwhTotal) > 1.5) {
+    const acc = { p1: 0, p2: 0, p3: 0 };
+    for (const l of sl) {
+      const m = l.match(new RegExp(`^\\s*P([123])\\b[^\\n€]{0,20}?${KWH}\\s*[x×*]`, 'i'));
+      if (m) acc[`p${m[1]}`] += kwNum(m[2]);
+    }
+    const all = acc.p1 + acc.p2 + acc.p3;
+    const f = Math.round(all / out.kwhTotal);
+    if (f >= 1 && Math.abs(all / f - out.kwhTotal) <= 1.5) { out.kwh = { p1: acc.p1 / f, p2: acc.p2 / f, p3: acc.p3 / f }; sumP = out.kwhTotal; }
+  }
   if (sumP && out.kwhTotal && Math.abs(sumP - out.kwhTotal) > 1.5) {
     // Los periodos no suman el total: se fían más del total facturado
     if (billedN && Math.abs(billed - out.kwhTotal) < 1.5) out.kwh = { p1: null, p2: null, p3: null };
@@ -367,10 +397,10 @@ function parseBillLines(lines) {
 
   // Importes
   const R = (re, opt) => amountOf(sl, re, opt);
-  out.power = R(/t[ée]rmino\s+(?:de\s+)?potencia|importe\s+(?:por\s+)?potencia|facturaci[óo]n\s+(?:por\s+)?potencia|^potencia(?:\s+contratada)?\b(?!.*kWh)/i, { not: /peaje|cargo|margen/i });
-  out.energy = R(/t[ée]rmino\s+(?:de\s+)?energ[ií]a|energ[ií]a\s+(?:activa|consumida)|importe\s+(?:por\s+)?energ[ií]a|facturaci[óo]n\s+(?:por\s+)?energ[ií]a|^energ[ií]a\b|^consumo(?:\s+(?:de\s+)?electricidad)?\b/i, { not: /peaje|cargo|reactiva|impuesto|excedente|descuento/i });
+  out.power = R(/^por\s+potencia|t[ée]rmino\s+(?:de\s+)?potencia|importe\s+(?:por\s+)?potencia|facturaci[óo]n\s+(?:por\s+)?potencia|^potencia(?:\s+contratada)?\b(?!.*kWh)/i, { not: /peaje|cargo|margen/i });
+  out.energy = R(/^por\s+energ[ií]a|t[ée]rmino\s+(?:de\s+)?energ[ií]a|energ[ií]a\s+(?:activa|consumida)|importe\s+(?:por\s+)?energ[ií]a|facturaci[óo]n\s+(?:por\s+)?energ[ií]a|^energ[ií]a\b|^consumo(?:\s+(?:de\s+)?electricidad)?\b/i, { not: /peaje|cargo|reactiva|impuesto|excedente|descuento/i });
   // Si la energía va en varias líneas (un precio por tramo de fechas), se suman los importes de cada «N kWh × precio»
-  if (out.energy == null || billedN > 1) {
+  if (out.energy == null) {
     let e = 0, n = 0;
     for (const l of sl) {
       if (/impuesto|hidrocarburo|peaje|cargo|gas|descuento/i.test(l)) continue;
@@ -395,7 +425,7 @@ function parseBillLines(lines) {
   out.other = R(/suplemento\s+territorial|servicios?\s+adicional|mantenimiento|otros\s+conceptos(?!\s+electricidad)/i, { sum: true, not: /bono\s+social/i });
   if (bono != null) out.other = round2((out.other ?? 0) + bono);
   const vatLine = sl.find((l) => /\bI\.?V\.?A\.?\b|\bIGIC\b/.test(l) && !/base\s+imponible.*\d+,\d{2}.*\d+,\d{2}/i.test(l) && !/incluido|no\s+incluye/i.test(l));
-  const vr = text.match(/(?:\bI\.?V\.?A\.?|IGIC)\s*\(?\s*(\d{1,2}(?:,\d{1,2})?)\s*%/);
+  const vr = text.match(/(?:\bI\.?V\.?A\.?|IGIC)(?:\s*reducido)?\s*(?:\(\*\))?\s*\(?\s*(\d{1,2}(?:,\d{1,2})?)\s*%/i);
   out.vatRate = vr ? parseAmount(vr[1]) / 100 : null;
   if (vatLine) { const e = eurosIn(vatLine); out.vat = e.length ? e.at(-1) : lastNum(vatLine); }
 
@@ -1952,8 +1982,10 @@ function renderUsage() {
   const both = cur.map((v, i) => (v && prev[i] ? i : -1)).filter((i) => i >= 0);
   const cSame = both.reduce((a, i) => a + cur[i], 0), pSame = both.reduce((a, i) => a + prev[i], 0);
   const dk = both.length ? deltaPct(cSame, pSame) : null;
-  const maxI = cur.indexOf(Math.max(...cur));
-  const minI = cur.reduce((b, v, i) => (v && (b < 0 || v < cur[b]) ? i : b), -1);
+  // Mes de más y de menos: solo meses completos (con facturas que cubren todos sus días)
+  const full = cur.map((v, i) => v && mv(selYear, i + 1, 'days') >= new Date(Date.UTC(selYear, i + 1, 0)).getUTCDate() - 0.5);
+  const maxI = cur.reduce((b, v, i) => (full[i] && (b < 0 || v > cur[b]) ? i : b), -1);
+  const minI = cur.reduce((b, v, i) => (full[i] && (b < 0 || v < cur[b]) ? i : b), -1);
   const periodShare = t.withPeriods ? { p1: t.p1, p2: t.p2, p3: t.p3 } : null;
   const el = document.createElement('div');
   el.innerHTML = `
@@ -1963,7 +1995,7 @@ function renderUsage() {
       <p class="muted small">${t.days ? `${kwhText(t.kwhDay, 1)} al día de media` : 'Sin facturas de este año.'}${dk != null ? ` · <span class="${dk > 0 ? 'neg' : 'pos'}">${dk > 0 ? '+' : ''}${pctPlain(dk, 1)}</span> frente a ${selYear - 1} (mismos meses)` : ''}</p>
     </section>
     <section class="summary">
-      <div class="pill"><span class="label">Mes de más consumo</span><span class="amount">${cur[maxI] ? `${MONTHS[maxI]}` : '—'}</span><small class="muted">${cur[maxI] ? kwhText(cur[maxI]) : ''}</small></div>
+      <div class="pill"><span class="label">Mes de más consumo</span><span class="amount">${maxI >= 0 ? MONTHS[maxI] : '—'}</span><small class="muted">${maxI >= 0 ? kwhText(cur[maxI]) : ''}</small></div>
       <div class="pill"><span class="label">Mes de menos</span><span class="amount">${minI >= 0 ? MONTHS[minI] : '—'}</span><small class="muted">${minI >= 0 ? kwhText(cur[minI]) : ''}</small></div>
     </section>
     ${yearSelector()}

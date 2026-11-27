@@ -2212,3 +2212,4 @@ body { overflow-x: clip; }
 .label small.pos, .label small.neg { font-size: 11px; letter-spacing: 0; text-transform: none; }
 .o-result { margin: 6px 0 0; font-size: 14px; }
 .f-sum .ok-line, .f-sum .warn-line { display: inline-flex; gap: 4px; align-items: center; margin: 0; }
+.hist-chart-box .evo-chart { max-width: 560px; margin: 0 auto; }
