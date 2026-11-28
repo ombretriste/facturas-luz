@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.2.1';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -412,17 +412,25 @@ function parseBillLines(lines) {
   }
   // Descuentos (siempre restan). «Bono social»: con importe negativo es el descuento del bono; en
   // positivo es su financiación, que pagan todos los consumidores (va a «otros»).
-  let disc = null, bono = null;
+  // La financiación sale en el resumen («Por financiación del bono social») y otra vez en el desglose
+  // (a veces en dos tramos de fechas): si está la del resumen, solo cuenta esa.
+  let disc = null, bono = null, bonoSummary = null;
   for (const l of sl) {
     const e = eurosIn(l); const v = e.length ? e.at(-1) : lastNum(l);
     if (v == null) continue;
-    if (/bono\s+social/i.test(l) && !/descuento/i.test(l)) { if (v < 0) disc = round2((disc ?? 0) + v); else bono = round2((bono ?? 0) + v); continue; }
+    if (/bono\s+social/i.test(l) && !/descuento/i.test(l)) {
+      if (v < 0) disc = round2((disc ?? 0) + v);
+      else if (/^por\s+financiaci/i.test(l)) bonoSummary ??= v;
+      else bono = round2((bono ?? 0) + v);
+      continue;
+    }
     if (/descuento|bonificaci[óo]n/i.test(l) && !/sin\s+descuento|base|subtotal|total/i.test(l)) disc = round2((disc ?? 0) - Math.abs(v));
   }
+  if (bonoSummary != null) bono = bonoSummary;
   out.discount = disc;
   out.tax = R(/impuesto\s+(?:especial\s+)?(?:sobre\s+(?:la\s+)?)?electricidad|impuesto\s+el[ée]ctrico|\bI\.?E\.?E\.?\b/i);
   out.meter = R(/alquiler|equipos?\s+de\s+medida/i);
-  out.other = R(/suplemento\s+territorial|servicios?\s+adicional|mantenimiento|otros\s+conceptos(?!\s+electricidad)/i, { sum: true, not: /bono\s+social/i });
+  out.other = R(/suplemento\s+territorial|servicios?\s+adicional|mantenimiento|otros\s+conceptos(?!\s+electricidad)/i, { sum: true, not: /bono\s+social|subtotal/i });
   if (bono != null) out.other = round2((out.other ?? 0) + bono);
   const vatLine = sl.find((l) => /\bI\.?V\.?A\.?\b|\bIGIC\b/.test(l) && !/base\s+imponible.*\d+,\d{2}.*\d+,\d{2}/i.test(l) && !/incluido|no\s+incluye/i.test(l));
   const vr = text.match(/(?:\bI\.?V\.?A\.?|IGIC)(?:\s*reducido)?\s*(?:\(\*\))?\s*\(?\s*(\d{1,2}(?:,\d{1,2})?)\s*%/i);
@@ -1760,7 +1768,8 @@ async function importFiles(fileList, owner) {
     const ok = billCheck(r).ok && r.start && r.end && r.kwhTotal;
     if (!ok) { review.push({ file: f, prefill: r, owner: target }); continue; }
     const dup = target.bills.find((x) => sameBill(x, r));
-    if (dup && dup.read) { skipped.push(billPeriod(dup)); continue; }
+    // Si ya estaba y cuadraba, no se toca; si se guardó con errores, la nueva lectura la sustituye
+    if (dup && dup.read && billCheck(dup).ok) { skipped.push(billPeriod(dup)); continue; }
     const id = uid();
     await files.put(id, f);
     change(() => {
@@ -1957,14 +1966,27 @@ function priceChart(rows) {
   const path = (k) => rows.map((r, i) => (r[k] > 0 ? `${i && rows[i - 1][k] > 0 ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r[k]).toFixed(1)}` : '')).join(' ');
   const ticks = [min, (min + max) / 2, max].map((v) => `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="evo-lbl">${v.toLocaleString(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}</text>
     <line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid-line"/>`).join('');
+  // Todas las facturas: con muchas, el eje marca el comienzo de cada año en vez de cada mes
+  const many = rows.length > 18;
   const step = Math.ceil(rows.length / 6);
-  const lbls = rows.map((r, i) => (i % step === 0 || i === rows.length - 1 ? `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="evo-lbl">${r.label}</text>` : '')).join('');
+  const showLbl = (r, i) => (many ? i === 0 || r.year !== rows[i - 1].year : i % step === 0 || i === rows.length - 1);
+  // (un año con pocas facturas al principio no pisa la etiqueta del siguiente)
+  let lastX = -99;
+  const lbls = rows.map((r, i) => {
+    if (!showLbl(r, i)) return '';
+    const line = many && i ? `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${TOP}" y2="${H - B}" class="grid-line"/>` : '';
+    if (many && i === 0 && rows.findIndex((q) => q.year !== r.year) > 0 && x(rows.findIndex((q) => q.year !== r.year)) - x(0) < 24) return line;
+    if (many && x(i) - lastX < 24) return line;
+    lastX = x(i);
+    return `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${many ? 'start' : 'middle'}" class="evo-lbl">${many ? r.year : r.label}</text>${line}`;
+  }).join('');
+  const dotR = rows.length > 36 ? 1.3 : rows.length > 18 ? 1.7 : 2.2;
   return `
     <svg class="evo-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio por factura">
       ${ticks}
       <path d="${path('price')}" class="line-a"/>
       <path d="${path('energyPrice')}" class="line-b"/>
-      ${rows.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="2.2" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></circle>`).join('')}
+      ${rows.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="${dotR}" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></circle>`).join('')}
       ${lbls}
     </svg>
     <div class="legend evo-legend"><span><i style="background:#facc15"></i>Todo incluido</span><span><i style="background:#38bdf8"></i>Solo energía</span><span class="muted">€/kWh</span></div>`;
@@ -2026,7 +2048,7 @@ function renderPrice() {
   const t = yearAgg(selYear, profiles);
   const prev = yearAgg(selYear - 1, profiles);
   const bills = sortBills(allBills(profiles)).reverse().filter((b) => billKwh(b) > 0);
-  const rows = bills.slice(-24).map((b) => { const a = finishAgg(addAgg(emptyAgg(), billParts(b))); const e = billEnd(b); return { ...a, label: `${MONTHS_SHORT[Number(e.slice(5, 7)) - 1]} ’${e.slice(2, 4)}`, b }; });
+  const rows = bills.map((b) => { const a = finishAgg(addAgg(emptyAgg(), billParts(b))); const e = billEnd(b); return { ...a, label: `${MONTHS_SHORT[Number(e.slice(5, 7)) - 1]} ’${e.slice(2, 4)}`, year: e.slice(0, 4), b }; });
   const years = yearsWithData(profiles).filter((y) => yearAgg(y, profiles).kwh > 0).sort((a, b) => b - a);
   const dp = deltaPct(t.price, prev.price);
   const el = document.createElement('div');
