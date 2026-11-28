@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.2.1';
+const APP_VERSION = '0.2.2';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -184,10 +184,11 @@ async function pdfLines(file) {
   const lib = await loadPdfJs();
   const pdf = await lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const lines = [];
+  // Algunas facturas traen el € de Windows-1252 (0x80): se cambia por €
   for (let n = 1; n <= Math.min(pdf.numPages, 8); n++) {
     const page = await pdf.getPage(n);
     const items = (await page.getTextContent()).items.filter((it) => it.str.trim())
-      .map((it) => ({ s: it.str.replace(/\s+/g, ' ').trim(), x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[0]) || 8, sp: /\s$/.test(it.str), ps: /^\s/.test(it.str) }));
+      .map((it) => ({ s: it.str.replace(/\u0080/g, '€').replace(/\s+/g, ' ').trim(), x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[0]) || 8, sp: /\s$/.test(it.str), ps: /^\s/.test(it.str) }));
     items.sort((a, b) => b.y - a.y || a.x - b.x);
     const rows = [];
     for (const it of items) {
@@ -368,12 +369,21 @@ function parseBillLines(lines) {
   const labelled = st.match(new RegExp(`(?:consumo\\s+total|total\\s+consumo|energ[ií]a\\s+consumida|consumo\\s+(?:en\\s+(?:el\\s+)?|del\\s+)?periodo|consumo\\s+facturado|consumo\\s+electricidad|consumo\\s*:\\s*\\w*)[^\\n€\\d]{0,25}${KWH}`, 'i'));
   // Líneas «343 kWh 0,150451 €/kWh» (energía facturada), sin peajes/cargos repetidos ni impuestos
   let billed = 0, billedN = 0;
+  const billedVals = [];
   for (const l of sl) {
     if (/impuesto|hidrocarburo|peaje|cargo|gas/i.test(l)) continue;
-    for (const m of l.matchAll(new RegExp(`${KWH}\\s*[x×*]?\\s*\\d+,\\d+\\s*€?\\s*\\/\\s*kWh`, 'gi'))) { billed += kwNum(m[1]); billedN++; }
+    for (const m of l.matchAll(new RegExp(`${KWH}\\s*[x×*]?\\s*\\d+,\\d+\\s*€?\\s*\\/\\s*kWh`, 'gi'))) { billed += kwNum(m[1]); billedN++; billedVals.push(kwNum(m[1])); }
+  }
+  // Peaje y coste de la energía en líneas aparte con los mismos kWh: cuentan una vez
+  if (billedN > 1 && billedVals.every((v) => v === billedVals[0])) billed = billedVals[0];
+  // Tabla de lecturas «Nº contador · Desde · Lectura · Hasta · Lectura · 64 kWh» (una fila por tramo)
+  let table = 0;
+  for (const l of sl) {
+    const m = l.match(new RegExp(`^\\d{6,}\\s+\\d{2}\\/\\d{2}\\/\\d{4}\\s+\\d+\\s+\\d{2}\\/\\d{2}\\/\\d{4}\\s+\\d+\\s+${KWH}`, 'i'));
+    if (m) table += kwNum(m[1]);
   }
   let sumP = ['p1', 'p2', 'p3'].reduce((a, k) => a + (out.kwh[k] || 0), 0);
-  out.kwhTotal = labelled ? kwNum(labelled[1]) : sumP || (billedN ? round2(billed) : null);
+  out.kwhTotal = labelled ? kwNum(labelled[1]) : sumP || table || (billedN ? round2(billed) : null);
   // Si no cuadran, por las líneas de detalle «P1 (punta): 31 kWh x 0,03 €/kWh»: salen una vez por
   // peajes, otra por cargos… (y otra por cada tramo de precios), así que se divide por las veces que
   // se repite el total.
@@ -1780,7 +1790,7 @@ async function importFiles(fileList, owner) {
     });
   }
   if (done.length) {
-    selYear = billYear(done[0]);
+    selYear = Math.max(...done.map(billYear)); // al subir varias, se ve el año más reciente
     done.forEach((b) => openYears.add(String(billYear(b))));
   }
   const msg = [
@@ -1960,10 +1970,17 @@ function priceChart(rows) {
   if (isPrivate()) return `<p class="muted small hist-empty">${MASK}</p>`;
   const W = 320, H = 150, L = 30, R = 6, TOP = 10, B = 20;
   const vals = rows.flatMap((r) => [r.price, r.energyPrice]).filter((v) => v > 0);
-  const max = Math.max(...vals) * 1.08, min = Math.max(0, Math.min(...vals) * 0.85);
+  // Una factura casi sin consumo (casa vacía) da un €/kWh disparatado: el eje se corta a 2,5 veces
+  // la mediana y esas facturas se marcan arriba, sin aplastar el resto de la línea
+  const sorted = rows.map((r) => r.price).filter((v) => v > 0).sort((a, b) => a - b);
+  const cap = (sorted[Math.floor(sorted.length / 2)] || 0) * 2.5;
+  const capped = vals.filter((v) => v <= cap);
+  const out = rows.filter((r) => r.price > cap);
+  const max = Math.max(...(capped.length ? capped : vals)) * 1.08, min = Math.max(0, Math.min(...(capped.length ? capped : vals)) * 0.85);
+  const cl = (v) => Math.min(v, max);
   const x = (i) => L + ((W - L - R) * i) / (rows.length - 1);
   const y = (v) => TOP + (H - TOP - B) * (1 - (v - min) / (max - min || 1));
-  const path = (k) => rows.map((r, i) => (r[k] > 0 ? `${i && rows[i - 1][k] > 0 ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r[k]).toFixed(1)}` : '')).join(' ');
+  const path = (k) => rows.map((r, i) => (r[k] > 0 ? `${i && rows[i - 1][k] > 0 ? 'L' : 'M'}${x(i).toFixed(1)} ${y(cl(r[k])).toFixed(1)}` : '')).join(' ');
   const ticks = [min, (min + max) / 2, max].map((v) => `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="evo-lbl">${v.toLocaleString(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}</text>
     <line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid-line"/>`).join('');
   // Todas las facturas: con muchas, el eje marca el comienzo de cada año en vez de cada mes
@@ -1986,10 +2003,13 @@ function priceChart(rows) {
       ${ticks}
       <path d="${path('price')}" class="line-a"/>
       <path d="${path('energyPrice')}" class="line-b"/>
-      ${rows.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="${dotR}" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></circle>`).join('')}
+      ${rows.map((r, i) => (r.price > max
+        ? `<path d="M${(x(i) - 3).toFixed(1)} ${(TOP + 4).toFixed(1)} L${x(i).toFixed(1)} ${(TOP - 1).toFixed(1)} L${(x(i) + 3).toFixed(1)} ${(TOP + 4).toFixed(1)} Z" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh (${Math.round(r.kwh)} kWh)</title></path>`
+        : `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="${dotR}" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></circle>`)).join('')}
       ${lbls}
     </svg>
-    <div class="legend evo-legend"><span><i style="background:#facc15"></i>Todo incluido</span><span><i style="background:#38bdf8"></i>Solo energía</span><span class="muted">€/kWh</span></div>`;
+    <div class="legend evo-legend"><span><i style="background:#facc15"></i>Todo incluido</span><span><i style="background:#38bdf8"></i>Solo energía</span><span class="muted">€/kWh</span></div>
+    ${out.length ? `<p class="muted small hist-note">▲ ${out.length === 1 ? 'Una factura con muy poco consumo se sale' : `${out.length} facturas con muy poco consumo se salen`} del gráfico (${out.map((r) => `${r.label}: ${r.price.toLocaleString(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} €/kWh`).join(', ')}).</p>` : ''}`;
 }
 
 // ---------- Consumo ----------

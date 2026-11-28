@@ -2213,3 +2213,4 @@ body { overflow-x: clip; }
 .o-result { margin: 6px 0 0; font-size: 14px; }
 .f-sum .ok-line, .f-sum .warn-line { display: inline-flex; gap: 4px; align-items: center; margin: 0; }
 .hist-chart-box .evo-chart { max-width: 560px; margin: 0 auto; }
+.hist-note { margin: 6px 4px 0; text-align: center; line-height: 1.4; }
