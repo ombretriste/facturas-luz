@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.2.2';
+const APP_VERSION = '0.3.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1968,7 +1968,6 @@ function monthChart(cur, prev, { fmt = (v) => v } = {}) {
 function priceChart(rows) {
   if (rows.length < 2) return '<p class="muted small hist-empty">El gráfico aparecerá con dos o más facturas.</p>';
   if (isPrivate()) return `<p class="muted small hist-empty">${MASK}</p>`;
-  const W = 320, H = 150, L = 30, R = 6, TOP = 10, B = 20;
   const vals = rows.flatMap((r) => [r.price, r.energyPrice]).filter((v) => v > 0);
   // Una factura casi sin consumo (casa vacía) da un €/kWh disparatado: el eje se corta a 2,5 veces
   // la mediana y esas facturas se marcan arriba, sin aplastar el resto de la línea
@@ -1976,40 +1975,65 @@ function priceChart(rows) {
   const cap = (sorted[Math.floor(sorted.length / 2)] || 0) * 2.5;
   const capped = vals.filter((v) => v <= cap);
   const out = rows.filter((r) => r.price > cap);
-  const max = Math.max(...(capped.length ? capped : vals)) * 1.08, min = Math.max(0, Math.min(...(capped.length ? capped : vals)) * 0.85);
+  const base = capped.length ? capped : vals;
+  const max = Math.max(...base) * 1.08, min = Math.max(0, Math.min(...base) * 0.85);
   const cl = (v) => Math.min(v, max);
+  const fmt = (v, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d, minimumFractionDigits: d });
+  // Con muchas facturas el gráfico se desliza a los lados (un hueco fijo por factura) y el eje de
+  // precios se queda quieto a la izquierda; empieza mostrando las últimas.
+  const scroll = rows.length > 18;
+  const SP = 26; // px por factura al deslizar
+  const H = scroll ? 210 : 150, TOP = 12, B = scroll ? 34 : 20, AX = 34;
+  const L = scroll ? 10 : 30, R = scroll ? 12 : 6;
+  const W = scroll ? L + R + SP * (rows.length - 1) : 320;
   const x = (i) => L + ((W - L - R) * i) / (rows.length - 1);
   const y = (v) => TOP + (H - TOP - B) * (1 - (v - min) / (max - min || 1));
   const path = (k) => rows.map((r, i) => (r[k] > 0 ? `${i && rows[i - 1][k] > 0 ? 'L' : 'M'}${x(i).toFixed(1)} ${y(cl(r[k])).toFixed(1)}` : '')).join(' ');
-  const ticks = [min, (min + max) / 2, max].map((v) => `<text x="${L - 4}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="evo-lbl">${v.toLocaleString(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}</text>
-    <line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid-line"/>`).join('');
-  // Todas las facturas: con muchas, el eje marca el comienzo de cada año en vez de cada mes
-  const many = rows.length > 18;
-  const step = Math.ceil(rows.length / 6);
-  const showLbl = (r, i) => (many ? i === 0 || r.year !== rows[i - 1].year : i % step === 0 || i === rows.length - 1);
-  // (un año con pocas facturas al principio no pisa la etiqueta del siguiente)
-  let lastX = -99;
-  const lbls = rows.map((r, i) => {
-    if (!showLbl(r, i)) return '';
-    const line = many && i ? `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${TOP}" y2="${H - B}" class="grid-line"/>` : '';
-    if (many && i === 0 && rows.findIndex((q) => q.year !== r.year) > 0 && x(rows.findIndex((q) => q.year !== r.year)) - x(0) < 24) return line;
-    if (many && x(i) - lastX < 24) return line;
-    lastX = x(i);
-    return `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${many ? 'start' : 'middle'}" class="evo-lbl">${many ? r.year : r.label}</text>${line}`;
-  }).join('');
-  const dotR = rows.length > 36 ? 1.3 : rows.length > 18 ? 1.7 : 2.2;
+  const tickVals = scroll ? [0, 1, 2, 3, 4].map((k) => min + ((max - min) * k) / 4) : [min, (min + max) / 2, max];
+  const tickTxt = (tx) => tickVals.map((v) => `<text x="${tx}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="evo-lbl">${fmt(v)}</text>`).join('');
+  const grid = tickVals.map((v) => `<line x1="${scroll ? 0 : L}" x2="${W - (scroll ? 0 : R)}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid-line"/>`).join('');
+  const dotR = scroll ? 2.6 : 2.2;
+  const dots = rows.map((r, i) => (r.price > max
+    ? `<path d="M${(x(i) - 3.5).toFixed(1)} ${(TOP + 4).toFixed(1)} L${x(i).toFixed(1)} ${(TOP - 2).toFixed(1)} L${(x(i) + 3.5).toFixed(1)} ${(TOP + 4).toFixed(1)} Z" class="dot-a"/>`
+    : `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="${dotR}" class="dot-a"/>`)).join('');
+  // Zonas para tocar cada factura (muestra su precio encima del gráfico)
+  const hits = rows.map((r, i) => `<rect x="${(x(i) - (scroll ? SP : (W - L - R) / (rows.length - 1)) / 2).toFixed(1)}" y="0" width="${(scroll ? SP : (W - L - R) / (rows.length - 1)).toFixed(1)}" height="${H - B}" class="pc-hit" data-i="${i}"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></rect>`).join('');
+  let lbls = '';
+  if (scroll) {
+    // Mes de cada factura y, debajo, el año (en medio de sus facturas), con una raya donde empieza
+    lbls = rows.map((r, i) => `<text x="${x(i).toFixed(1)}" y="${H - B + 14}" text-anchor="middle" class="evo-lbl">${r.label.split(' ')[0]}</text>${
+      i === 0 || r.year !== rows[i - 1].year ? `<text x="${((x(i) + x(rows.findLastIndex((q) => q.year === r.year))) / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="evo-lbl evo-year">${r.year}</text>${i ? `<line x1="${(x(i) - SP / 2).toFixed(1)}" x2="${(x(i) - SP / 2).toFixed(1)}" y1="${TOP - 6}" y2="${H - 2}" class="grid-line year-line"/>` : ''}` : ''}`).join('');
+  } else {
+    const step = Math.ceil(rows.length / 6);
+    lbls = rows.map((r, i) => (i % step === 0 || i === rows.length - 1 ? `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="evo-lbl">${r.label}</text>` : '')).join('');
+  }
+  const plot = `<path d="${path('price')}" class="line-a"/><path d="${path('energyPrice')}" class="line-b"/>${dots}${lbls}<line x1="0" x2="0" y1="${TOP}" y2="${H - B}" class="pc-cursor" style="display:none"/>${hits}`;
+  const chart = scroll
+    ? `<div class="pc-wrap">
+        <svg class="pc-axis" width="${AX}" height="${H}" viewBox="0 0 ${AX} ${H}" aria-hidden="true">${tickTxt(AX - 4)}</svg>
+        <div class="pc-scroll"><svg class="pc-plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio por factura">${grid}${plot}</svg></div>
+      </div>`
+    : `<svg class="evo-chart pc-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio por factura">${tickTxt(L - 4)}${grid}${plot}</svg>`;
   return `
-    <svg class="evo-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Precio por factura">
-      ${ticks}
-      <path d="${path('price')}" class="line-a"/>
-      <path d="${path('energyPrice')}" class="line-b"/>
-      ${rows.map((r, i) => (r.price > max
-        ? `<path d="M${(x(i) - 3).toFixed(1)} ${(TOP + 4).toFixed(1)} L${x(i).toFixed(1)} ${(TOP - 1).toFixed(1)} L${(x(i) + 3).toFixed(1)} ${(TOP + 4).toFixed(1)} Z" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh (${Math.round(r.kwh)} kWh)</title></path>`
-        : `<circle cx="${x(i).toFixed(1)}" cy="${y(r.price).toFixed(1)}" r="${dotR}" class="dot-a"><title>${r.label}: ${r.price.toFixed(4)} €/kWh</title></circle>`)).join('')}
-      ${lbls}
-    </svg>
+    <p class="pc-read small muted" aria-live="polite">${scroll ? 'Desliza a los lados para ver todas las facturas · toca un punto para ver su precio' : 'Toca un punto para ver su precio'}</p>
+    ${chart}
     <div class="legend evo-legend"><span><i style="background:#facc15"></i>Todo incluido</span><span><i style="background:#38bdf8"></i>Solo energía</span><span class="muted">€/kWh</span></div>
-    ${out.length ? `<p class="muted small hist-note">▲ ${out.length === 1 ? 'Una factura con muy poco consumo se sale' : `${out.length} facturas con muy poco consumo se salen`} del gráfico (${out.map((r) => `${r.label}: ${r.price.toLocaleString(LOCALE, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} €/kWh`).join(', ')}).</p>` : ''}`;
+    ${out.length ? `<p class="muted small hist-note">▲ ${out.length === 1 ? 'Una factura con muy poco consumo se sale' : `${out.length} facturas con muy poco consumo se salen`} del gráfico (${out.map((r) => `${r.label}: ${fmt(r.price)} €/kWh`).join(', ')}).</p>` : ''}`;
+}
+// Gráfico de precio: arranca en las últimas facturas y, al tocar una, dice su precio
+function bindPriceChart(el, rows) {
+  const sc = el.querySelector('.pc-scroll');
+  if (sc) requestAnimationFrame(() => { sc.scrollLeft = sc.scrollWidth; });
+  const read = el.querySelector('.pc-read');
+  const cur = el.querySelector('.pc-cursor');
+  el.querySelectorAll('.pc-hit').forEach((h) => h.addEventListener('click', () => {
+    const r = rows[Number(h.dataset.i)];
+    const cx = Number(h.getAttribute('x')) + Number(h.getAttribute('width')) / 2;
+    if (cur) { cur.setAttribute('x1', cx); cur.setAttribute('x2', cx); cur.style.display = ''; }
+    const f = (v) => v.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    read.classList.remove('muted');
+    read.innerHTML = `<b>${esc(billPeriod(r.b))}</b> · ${f(r.price)} €/kWh todo incluido${r.energy ? ` · ${f(r.energyPrice)} solo energía` : ''} · ${Math.round(r.kwh).toLocaleString(LOCALE)} kWh · ${money(r.total)}`;
+  }));
 }
 
 // ---------- Consumo ----------
@@ -2113,6 +2137,7 @@ function renderPrice() {
       </ul>
     </section>` : ''}`;
   bindYearSelector(el);
+  bindPriceChart(el, rows);
   el.querySelectorAll('[data-bill]').forEach((r) => r.addEventListener('click', () => go(`bill:${r.dataset.bill}`, 'forward')));
   return el;
 }
