@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1943,26 +1943,72 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
 }
 
 // ---------- Gráficos ----------
-// Barras por meses: este año (color) y el anterior (gris, detrás).
-function monthChart(cur, prev, { fmt = (v) => v } = {}) {
-  const W = 320, H = 150, P = 4, TOP = 14, LBL = 18;
-  const max = Math.max(...cur, ...prev, 1);
-  const slot = (W - 2 * P) / 12;
-  const bw = Math.min(14, slot * 0.38);
-  const h = (v) => Math.max(0, ((H - TOP - LBL) * v) / max);
-  const yb = H - LBL;
-  const bars = cur.map((v, i) => {
-    const cx = P + slot * (i + 0.5);
-    return `
-      ${prev[i] ? `<rect x="${(cx - bw - 1).toFixed(1)}" y="${(yb - h(prev[i])).toFixed(1)}" width="${bw.toFixed(1)}" height="${h(prev[i]).toFixed(1)}" rx="2.5" class="bar-prev"><title>${fmt(prev[i])}</title></rect>` : ''}
-      ${v ? `<rect x="${(cx + 1).toFixed(1)}" y="${(yb - h(v)).toFixed(1)}" width="${bw.toFixed(1)}" height="${h(v).toFixed(1)}" rx="2.5" fill="url(#mc-cur)"><title>${fmt(v)}</title></rect>` : ''}
-      <text x="${cx.toFixed(1)}" y="${H - 4}" text-anchor="middle" class="evo-lbl">${MONTHS_SHORT[i][0].toUpperCase()}</text>`;
+// Consumo de todos los meses con datos, en barras; con muchos meses se desliza a los lados como el
+// de precio (eje fijo a la izquierda). La raya de cada mes es el mismo mes del año anterior y los meses
+// a medias (la primera o la última factura no los cubren enteros) van más claros.
+function usageChart(months) {
+  if (!months.length) return '<p class="muted small hist-empty">El gráfico aparecerá al subir facturas.</p>';
+  const scroll = months.length > 14;
+  const SP = 26;
+  const H = scroll ? 210 : 160, TOP = 12, B = 34, AX = 34;
+  const L = scroll ? 6 : 34, R = 6;
+  const W = scroll ? L + R + SP * months.length : 320;
+  const slot = (W - L - R) / months.length;
+  const bw = Math.min(16, slot * 0.62);
+  // Escala en números redondos (0, 75, 150… o 0, 100, 200…)
+  const top = Math.max(...months.map((m) => Math.max(m.kwh, m.prevKwh || 0)), 1);
+  const step = [5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000, 2000, 5000].find((v) => v * 4 >= top) ?? Math.ceil(top / 4);
+  const max = step * 4;
+  const y = (v) => TOP + (H - TOP - B) * (1 - v / max);
+  const cx = (i) => L + slot * (i + 0.5);
+  const tickVals = [0, 1, 2, 3, 4].map((k) => (max * k) / 4);
+  const tickTxt = (tx) => tickVals.map((v) => `<text x="${tx}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="evo-lbl">${Math.round(v)}</text>`).join('');
+  const grid = tickVals.map((v) => `<line x1="${scroll ? 0 : L}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="grid-line"/>`).join('');
+  const bars = months.map((m, i) => {
+    const x = cx(i);
+    const mi = Number(m.ym.slice(5, 7)) - 1;
+    const newYear = i === 0 || m.ym.slice(0, 4) !== months[i - 1].ym.slice(0, 4);
+    const last = months.findLastIndex((q) => q.ym.slice(0, 4) === m.ym.slice(0, 4));
+    return `${m.kwh ? `<rect x="${(x - bw / 2).toFixed(1)}" y="${y(m.kwh).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(m.kwh)).toFixed(1)}" rx="2.5" fill="url(#uc-cur)"${m.full ? '' : ' opacity=".4"'}/>` : ''}
+      ${m.prevKwh ? `<line x1="${(x - bw / 2 - 2).toFixed(1)}" x2="${(x + bw / 2 + 2).toFixed(1)}" y1="${y(m.prevKwh).toFixed(1)}" y2="${y(m.prevKwh).toFixed(1)}" class="uc-prev"/>` : ''}
+      <text x="${x.toFixed(1)}" y="${H - B + 14}" text-anchor="middle" class="evo-lbl">${scroll ? MONTHS_SHORT[mi] : MONTHS_SHORT[mi][0].toUpperCase()}</text>
+      ${newYear ? `<text x="${((x + cx(last)) / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" class="evo-lbl evo-year">${m.ym.slice(0, 4)}</text>${i ? `<line x1="${(x - slot / 2).toFixed(1)}" x2="${(x - slot / 2).toFixed(1)}" y1="${TOP - 6}" y2="${H - 2}" class="grid-line year-line"/>` : ''}` : ''}`;
   }).join('');
+  const hits = months.map((m, i) => `<rect x="${(cx(i) - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H - B}" class="pc-hit" data-i="${i}"><title>${m.ym}: ${Math.round(m.kwh)} kWh</title></rect>`).join('');
+  const plot = `<defs><linearGradient id="uc-cur" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#ca8a04" stop-opacity=".55"/></linearGradient></defs>${grid}${bars}<rect x="0" y="${TOP - 4}" width="${slot.toFixed(1)}" height="${H - B - TOP + 4}" rx="4" class="pc-sel" style="display:none"/>${hits}`;
+  const chart = scroll
+    ? `<div class="pc-wrap">
+        <svg class="pc-axis" width="${AX}" height="${H}" viewBox="0 0 ${AX} ${H}" aria-hidden="true">${tickTxt(AX - 4)}</svg>
+        <div class="pc-scroll"><svg class="pc-plot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Consumo por meses">${plot}</svg></div>
+      </div>`
+    : `<svg class="evo-chart pc-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Consumo por meses">${tickTxt(L - 4)}${plot}</svg>`;
   return `
-    <svg class="evo-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Por meses">
-      <defs><linearGradient id="mc-cur" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#ca8a04" stop-opacity=".55"/></linearGradient></defs>
-      ${bars}
-    </svg>`;
+    <p class="pc-read small muted" aria-live="polite">${scroll ? 'Desliza a los lados para ver todos los meses · toca uno para ver su consumo' : 'Toca un mes para ver su consumo'}</p>
+    ${chart}
+    <div class="legend evo-legend"><span><i style="background:#facc15"></i>kWh del mes</span><span><i class="uc-prev-i"></i>Mismo mes del año anterior</span></div>`;
+}
+// Gráfico de consumo: arranca en el año elegido y, al tocar un mes, dice su consumo
+function bindUsageChart(el, months) {
+  scrollChartTo(el, months.findLastIndex((m) => m.ym.startsWith(`${selYear}-`)), months.length);
+  const read = el.querySelector('.pc-read');
+  const sel = el.querySelector('.pc-sel');
+  el.querySelectorAll('.pc-hit').forEach((h) => h.addEventListener('click', () => {
+    const m = months[Number(h.dataset.i)];
+    if (sel) { sel.setAttribute('x', h.getAttribute('x')); sel.style.display = ''; }
+    const [yy, mm] = m.ym.split('-').map(Number);
+    const d = m.prevKwh ? deltaPct(m.kwh, m.prevKwh) : null;
+    read.classList.remove('muted');
+    read.innerHTML = `<b>${MONTHS[mm - 1]} ${yy}</b>${m.full ? '' : ' (a medias)'} · ${kwhText(m.kwh)} · ${kwhText(m.days ? m.kwh / m.days : 0, 1)}/día · ${money(m.total)}${m.prevKwh ? ` · ${yy - 1}: ${kwhText(m.prevKwh)}${d != null && m.full ? ` (<span class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${pctPlain(d, 0)}</span>)` : ''}` : ''}`;
+  }));
+}
+// Deja a la vista, a la derecha, el punto i de n (el último del año elegido); si no hay, el final
+function scrollChartTo(el, i, n) {
+  const sc = el.querySelector('.pc-scroll');
+  if (!sc) return;
+  requestAnimationFrame(() => {
+    const max = sc.scrollWidth - sc.clientWidth;
+    sc.scrollLeft = i < 0 || !n ? max : Math.max(0, Math.min(max, (sc.scrollWidth * (i + 1)) / n - sc.clientWidth + 14));
+  });
 }
 // Líneas de precio por factura: todo incluido y solo energía.
 function priceChart(rows) {
@@ -2020,10 +2066,9 @@ function priceChart(rows) {
     <div class="legend evo-legend"><span><i style="background:#facc15"></i>Todo incluido</span><span><i style="background:#38bdf8"></i>Solo energía</span><span class="muted">€/kWh</span></div>
     ${out.length ? `<p class="muted small hist-note">▲ ${out.length === 1 ? 'Una factura con muy poco consumo se sale' : `${out.length} facturas con muy poco consumo se salen`} del gráfico (${out.map((r) => `${r.label}: ${fmt(r.price)} €/kWh`).join(', ')}).</p>` : ''}`;
 }
-// Gráfico de precio: arranca en las últimas facturas y, al tocar una, dice su precio
+// Gráfico de precio: arranca en el año elegido y, al tocar una, dice su precio
 function bindPriceChart(el, rows) {
-  const sc = el.querySelector('.pc-scroll');
-  if (sc) requestAnimationFrame(() => { sc.scrollLeft = sc.scrollWidth; });
+  scrollChartTo(el, rows.findLastIndex((r) => r.year === String(selYear)), rows.length);
   const read = el.querySelector('.pc-read');
   const cur = el.querySelector('.pc-cursor');
   el.querySelectorAll('.pc-hit').forEach((h) => h.addEventListener('click', () => {
@@ -2053,6 +2098,20 @@ function renderUsage() {
   const maxI = cur.reduce((b, v, i) => (full[i] && (b < 0 || v > cur[b]) ? i : b), -1);
   const minI = cur.reduce((b, v, i) => (full[i] && (b < 0 || v < cur[b]) ? i : b), -1);
   const periodShare = t.withPeriods ? { p1: t.p1, p2: t.p2, p3: t.p3 } : null;
+  // Todos los meses, del primero al último con facturas (los huecos sin factura, vacíos)
+  const allMonths = [];
+  const yms = [...mm.keys()].sort();
+  if (yms.length) {
+    let [yy, mo] = yms[0].split('-').map(Number);
+    const [ly, lm] = yms.at(-1).split('-').map(Number);
+    while (yy < ly || (yy === ly && mo <= lm)) {
+      const ym = `${yy}-${String(mo).padStart(2, '0')}`;
+      const a = mm.get(ym);
+      allMonths.push({ ym, kwh: a?.kwh ?? 0, days: a?.days ?? 0, total: a?.total ?? 0, prevKwh: mv(yy - 1, mo),
+        full: !!a && a.days >= new Date(Date.UTC(yy, mo, 0)).getUTCDate() - 0.5 });
+      if (++mo > 12) { mo = 1; yy++; }
+    }
+  }
   const el = document.createElement('div');
   el.innerHTML = `
     <section class="hero compact">
@@ -2065,8 +2124,7 @@ function renderUsage() {
       <div class="pill"><span class="label">Mes de menos</span><span class="amount">${minI >= 0 ? MONTHS[minI] : '—'}</span><small class="muted">${minI >= 0 ? kwhText(cur[minI]) : ''}</small></div>
     </section>
     ${yearSelector()}
-    <section class="group hist-chart-wrap"><div class="list hist-chart-box">${monthChart(cur, prev, { fmt: (v) => kwhText(v) })}
-      <div class="legend evo-legend"><span><i style="background:#facc15"></i>${selYear}</span><span><i class="prev-i"></i>${selYear - 1}</span><span class="muted">kWh</span></div></div></section>
+    <section class="group hist-chart-wrap"><div class="list hist-chart-box">${usageChart(allMonths)}</div></section>
     ${periodShare ? periodBar(periodShare) + (t.withPeriods < t.kwh - 1 ? '<p class="muted small amort-note">Solo con las facturas que traen el consumo por periodos.</p>' : '') : ''}
     <section class="group">
       <h2>Por meses</h2>
@@ -2083,6 +2141,7 @@ function renderUsage() {
       <p class="muted small amort-note">Las facturas que abarcan dos meses se reparten entre ellos según sus días.</p>
     </section>`;
   bindYearSelector(el);
+  bindUsageChart(el, allMonths);
   return el;
 }
 
