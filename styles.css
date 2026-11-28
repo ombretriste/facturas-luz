@@ -2230,3 +2230,5 @@ body { overflow-x: clip; }
 .uc-prev { stroke: var(--text, #fff); stroke-width: 2; opacity: .55; stroke-linecap: round; }
 .legend i.uc-prev-i { height: 2px; width: 12px; border-radius: 1px; background: var(--text, #fff); opacity: .55; align-self: center; }
 .pc-sel { fill: rgba(250, 204, 21, .12); stroke: rgba(250, 204, 21, .5); stroke-width: 1; }
+.ay-head .mv-amt .pf-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); text-align: right; }
+.ay-head .pf-amt { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }

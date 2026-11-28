@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -2127,10 +2127,10 @@ function renderUsage() {
     <section class="group hist-chart-wrap"><div class="list hist-chart-box">${usageChart(allMonths)}</div></section>
     ${periodShare ? periodBar(periodShare) + (t.withPeriods < t.kwh - 1 ? '<p class="muted small amort-note">Solo con las facturas que traen el consumo por periodos.</p>' : '') : ''}
     <section class="group">
-      <h2>Por meses</h2>
+      <h2>Por meses de ${selYear}</h2>
       <ul class="movs amort hist-list">
         <li class="mv-year open"><div class="amort-rows">
-          <div class="amort-cols usage-cols"><span>Mes</span><span>kWh</span><span>kWh/día</span><span>${selYear - 1}</span><span>Gasto</span></div>
+          <div class="amort-cols usage-cols"><span>Mes</span><span>kWh</span><span>kWh/día</span><span>Año ant.</span><span>Gasto</span></div>
           ${cur.map((v, i) => (v || prev[i] ? `
           <div class="amort-row usage-cols"><span>${MONTHS_SHORT[i]}</span><span>${v ? Math.round(v).toLocaleString(LOCALE) : '—'}</span>
             <span>${v ? (v / mv(selYear, i + 1, 'days')).toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : '—'}</span>
@@ -2152,6 +2152,11 @@ function renderPrice() {
   const prev = yearAgg(selYear - 1, profiles);
   const bills = sortBills(allBills(profiles)).reverse().filter((b) => billKwh(b) > 0);
   const rows = bills.map((b) => { const a = finishAgg(addAgg(emptyAgg(), billParts(b))); const e = billEnd(b); return { ...a, label: `${MONTHS_SHORT[Number(e.slice(5, 7)) - 1]} ’${e.slice(2, 4)}`, year: e.slice(0, 4), b }; });
+  const billYears = new Map();
+  [...rows].reverse().forEach((r) => {
+    if (!billYears.has(r.year)) billYears.set(r.year, []);
+    billYears.get(r.year).push(r);
+  });
   const years = yearsWithData(profiles).filter((y) => yearAgg(y, profiles).kwh > 0).sort((a, b) => b - a);
   const dp = deltaPct(t.price, prev.price);
   const el = document.createElement('div');
@@ -2186,17 +2191,34 @@ function renderPrice() {
     <section class="group">
       <h2>Por factura</h2>
       <ul class="movs amort hist-list">
-        <li class="mv-year open"><div class="amort-rows">
-          <div class="amort-cols price-cols"><span>Factura</span><span>Total</span><span>kWh</span><span>€/kWh</span><span>Energía</span></div>
-          ${[...rows].reverse().map((r) => `
-          <div class="amort-row price-cols" data-bill="${r.b.id}" role="button" tabindex="0"><span>${r.label}</span><span>${numStr2(r.total)}</span><span>${Math.round(r.kwh).toLocaleString(LOCALE)}</span>
-            <span>${isPrivate() ? MASK : r.price.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</span>
-            <span>${isPrivate() || !r.energy ? (isPrivate() ? MASK : '—') : r.energyPrice.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</span></div>`).join('')}
-        </div></li>
+          ${[...billYears].map(([y, yearRows]) => {
+            const total = sumBy(yearRows, (r) => r.total), kwh = sumBy(yearRows, (r) => r.kwh);
+            const open = openYears.has(String(y));
+            return `<li class="mv-year ${open ? 'open' : ''}" data-y="${y}">
+              <button class="mv-year-head ay-head" type="button" aria-expanded="${open}">
+                <span class="mv-type">${y}</span>
+                <span class="mv-amt pf-amt">${money(total)}<small class="mv-date pf-sub">${isPrivate() ? MASK : `${Math.round(kwh).toLocaleString(LOCALE)} kWh · ${(total / kwh).toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €/kWh`}</small></span>
+                <span class="sh-chev">${icon('down', 16)}</span>
+              </button>
+              ${open ? `<div class="amort-rows">
+                <div class="amort-cols price-cols"><span>Factura</span><span>Total</span><span>kWh</span><span>€/kWh</span><span>Energía</span></div>
+                ${yearRows.map((r) => `
+                <div class="amort-row price-cols" data-bill="${r.b.id}" role="button" tabindex="0"><span>${r.label}</span><span>${numStr2(r.total)}</span><span>${Math.round(r.kwh).toLocaleString(LOCALE)}</span>
+                  <span>${isPrivate() ? MASK : r.price.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</span>
+                  <span>${isPrivate() || !r.energy ? (isPrivate() ? MASK : '—') : r.energyPrice.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</span></div>`).join('')}
+              </div>` : ''}
+            </li>`;
+          }).join('')}
       </ul>
     </section>` : ''}`;
   bindYearSelector(el);
   bindPriceChart(el, rows);
+  el.querySelectorAll('.mv-year-head').forEach((b) => b.addEventListener('click', () => {
+    const y = b.closest('.mv-year').dataset.y;
+    if (openYears.has(y)) openYears.delete(y);
+    else openYears.add(y);
+    render();
+  }));
   el.querySelectorAll('[data-bill]').forEach((r) => r.addEventListener('click', () => go(`bill:${r.dataset.bill}`, 'forward')));
   return el;
 }
