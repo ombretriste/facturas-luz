@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.6.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1082,27 +1082,34 @@ const MENU = [
 ];
 
 // ---------- Logo ----------
-// Logo de WattCTRL (by OmT Finance): los dos anillos de la familia y, dentro, un rayo de líneas finas
-// con dos chispas. Las clases lg-* son las de la animación de entrada (como PayCTRL).
+// Logo de WattCTRL (by OmT Finance): un rayo blanco sobre un cuadrado redondeado con degradado ámbar y amarillo. En la entrada el cuadrado aparece, el rayo se dibuja y un brillo lo recorre (clases lg-*, animadas solo dentro de .lockscreen).
 function logoSVG(size = 132) {
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
-        <linearGradient id="omt-g" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stop-color="#ca8a04"/><stop offset=".55" stop-color="#facc15"/><stop offset="1" stop-color="#fef08a"/>
+        <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#d97706"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#eab308"/>
         </linearGradient>
+        <linearGradient id="lg-gloss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="lg-sh" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <clipPath id="lg-clip"><rect x="0" y="0" width="120" height="120" rx="26.9"/></clipPath>
       </defs>
-      <circle class="lg-ring" pathLength="1" cx="60" cy="60" r="52" stroke="url(#omt-g)" stroke-width="1.2" transform="rotate(-90 60 60)"/>
-      <circle class="lg-dash" cx="60" cy="60" r="42" stroke="url(#omt-g)" stroke-width=".8" stroke-dasharray="2 5" opacity=".6"/>
-      <path class="lg-doc" pathLength="1" d="M66 29 L45 64 H58 L53 91 L76 54 H63 Z" stroke="url(#omt-g)" stroke-width="1.6"/>
-      <path class="lg-fold" pathLength="1" d="M79 34 L84 29 M82 43 H89" stroke="url(#omt-g)" stroke-width="1.6"/>
-      <path class="lg-rows" pathLength="1" d="M39 46 H32 M41 37 L36 32" stroke="url(#omt-g)" stroke-width="1.6"/>
-      <path class="lg-spark" pathLength="1" d="M66 29 L45 64 H58 L53 91 L76 54 H63 Z" stroke="#fff" stroke-width="2.2"/>
-      <circle class="lg-dot lg-dot1" cx="38" cy="80" r="2.2" fill="#facc15" stroke="none"/>
-      <circle class="lg-dot lg-dot2" cx="45" cy="85" r="2.2" fill="#a3e635" stroke="none"/>
+      <g class="lg-tile">
+        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-bg)"/>
+        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-gloss)"/>
+      </g>
+      <g clip-path="url(#lg-clip)"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#lg-sh)"/></g>
+      <path class="lg-doc" pathLength="1" d="M68 18 L38 66 H58 L52 102 L84 52 H63 Z" stroke="#fff" stroke-width="7.5"/>
+      <path class="lg-fold" pathLength="1" d="M90 26 L96 20" stroke="#fff" stroke-width="7.5"/>
+      <path class="lg-rows" pathLength="1" d="M30 40 L24 34" stroke="#fff" stroke-width="7.5"/>
+      <circle class="lg-dot lg-dot1" cx="92" cy="40" r="3.4" fill="#fff" stroke="none"/>
+      <circle class="lg-dot lg-dot2" cx="28" cy="84" r="3.4" fill="#fff" stroke="none"/>
     </svg>`;
 }
-
 
 function openPopover(anchor, items) {
   const menu = $('menu');
@@ -1130,12 +1137,11 @@ function closeMenu() {
 // Sin nivel de seguridad, al abrir la app no hay botón: el logo se ve un instante y se pasa sola al
 // Resumen con la transición de cristal de las otras apps de OmT (ChatCTRL, TaskCTRL…). Con Face ID o
 // código, o tras «Bloquear», se entra con el botón como siempre.
-// La transición empieza cuando la animación del logo ha terminado entera: se dibuja (≈2,3 s) y el
-// destello recorre el rayo una vez (empieza a los 2,1 s, dura 3,2 s y se apaga a la mitad: 3,7 s).
-// Si se cambian los tiempos de .lg-spark en styles.css, hay que cambiarlos aquí también.
-const SPARK_DELAY_MS = 2100, SPARK_CYCLE_MS = 3200;
-const SPLASH_HOLD_MS = SPARK_DELAY_MS + SPARK_CYCLE_MS * 0.5 + 150;
-const SPLASH_OUT_MS = 1200;
+// La transición empieza cuando el icono aparece y el brillo lo recorre una vez (≈1,9 s).
+// Si se cambian los tiempos de .lg-shine en styles.css, hay que cambiarlos aquí también.
+const SHINE_DELAY_MS = 950, SHINE_CYCLE_MS = 2400;
+const SPLASH_HOLD_MS = SHINE_DELAY_MS + SHINE_CYCLE_MS * 0.41 + 100;
+const SPLASH_OUT_MS = 700;
 let autoEntry = true; // solo al abrir la app
 async function autoEnter() {
   autoEntry = false;
@@ -2880,18 +2886,20 @@ function openInfoSheet() {
 
 // ---------- Opciones de visualización ----------
 const WALLS = {
-  voltio: { name: 'Voltio', c: ['202 138 4', '234 179 8', '250 204 21', '101 163 13'] },
-  ocean: { name: 'Océano', c: ['8 145 178', '37 99 235', '20 184 166', '79 70 229'] },
-  forest: { name: 'Bosque', c: ['22 163 74', '101 163 13', '13 148 136', '180 130 20'] },
-  sunset: { name: 'Atardecer', c: ['234 88 12', '190 24 93', '147 51 234', '217 119 6'] },
+  voltio: { name: 'Voltio', c: ['202 138 4', '250 204 21', '234 88 12', '132 204 22'] },
+  ocean: { name: 'Océano', c: ['2 132 199', '6 182 212', '29 78 216', '14 165 233'] },
+  forest: { name: 'Bosque', c: ['22 163 74', '132 204 22', '5 150 105', '101 163 13'] },
+  sunset: { name: 'Atardecer', c: ['234 88 12', '220 38 38', '245 158 11', '225 29 72'] },
 };
 const lightQuery = matchMedia('(prefers-color-scheme: light)');
-let display = { theme: 'auto', wall: 'voltio', ...load(DISPLAY_KEY, {}) };
+let display = { theme: 'auto', wall: 'voltio', ui: 'apple', ...load(DISPLAY_KEY, {}) };
 function applyDisplay() {
   const light = display.theme === 'light' || (display.theme === 'auto' && lightQuery.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = WALLS[display.wall] ? display.wall : 'voltio';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#faf8ee' : '#0f0d05');
+  const apple = display.ui !== 'omt';
+  document.documentElement.dataset.ui = apple ? 'apple' : 'omt';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', apple ? (light ? '#f2f2f7' : '#000000') : light ? '#faf8ee' : '#0f0d05');
 }
 lightQuery.addEventListener?.('change', () => { if (display.theme === 'auto') applyDisplay(); });
 function wallPreview(key) {
@@ -2914,15 +2922,24 @@ function openDisplaySheet() {
             `<button type="button" data-theme-opt="${v}" class="${display.theme === v ? 'on' : ''}">${l}</button>`).join('')}
         </div>
         <p class="muted small">${display.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
-        <p class="opt-label">Fondo</p>
+        <p class="opt-label">Estilo</p>
+        <div class="seg full" role="group" aria-label="Estilo">
+          ${[['apple', 'Apple'], ['omt', 'OmT']].map(([v, l]) =>
+            `<button type="button" data-ui-opt="${v}" class="${(display.ui === 'omt' ? 'omt' : 'apple') === v ? 'on' : ''}">${l}</button>`).join('')}
+        </div>
+        <p class="muted small">${display.ui === 'omt' ? 'El estilo de siempre, con fondos de color.' : 'Como las apps de Apple: fondo liso, listas agrupadas y colores del sistema.'}</p>
+        ${display.ui === 'omt' ? `<p class="opt-label">Fondo</p>
         <div class="walls">
           ${Object.entries(WALLS).map(([k, w]) =>
             `<button type="button" class="wall ${display.wall === k ? 'on' : ''}" data-wall-opt="${k}" style="background:${wallPreview(k)}" aria-pressed="${display.wall === k}">${w.name}</button>`).join('')}
-        </div>
+        </div>` : ''}
         <div class="body-actions"><span></span><button class="text-btn done-btn d-close" type="button">Listo</button></div>
       </div>`;
     back.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
       display.theme = b.dataset.themeOpt; save(DISPLAY_KEY, display); applyDisplay(); draw();
+    }));
+    back.querySelectorAll('[data-ui-opt]').forEach((b) => b.addEventListener('click', () => {
+      display.ui = b.dataset.uiOpt; save(DISPLAY_KEY, display); applyDisplay(); draw();
     }));
     back.querySelectorAll('[data-wall-opt]').forEach((b) => b.addEventListener('click', () => {
       display.wall = b.dataset.wallOpt; save(DISPLAY_KEY, display); applyDisplay(); draw();
@@ -3023,11 +3040,11 @@ go('lock');
 // Si la animación no llega a arrancar (pestaña oculta…), se entra igualmente un poco después.
 if (effectiveLevel() === 'none') {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ring = $('view').querySelector('.lockscreen .lg-ring');
+  const ring = $('view').querySelector('.lockscreen .lg-tile');
   let started = false;
   const enter = () => { if (autoEntry) autoEnter(); };
-  ring?.addEventListener('animationstart', () => { started = true; setTimeout(enter, reduced ? 1200 : SPLASH_HOLD_MS - 50); }, { once: true });
-  setTimeout(() => { if (!started) enter(); }, reduced ? 1200 : SPLASH_HOLD_MS + 1500);
+  ring?.addEventListener('animationstart', () => { started = true; setTimeout(enter, reduced ? 800 : SPLASH_HOLD_MS - 50); }, { once: true });
+  setTimeout(() => { if (!started) enter(); }, reduced ? 800 : SPLASH_HOLD_MS + 1000);
 } else autoEntry = false;
 // Con la nube activada: sincroniza al abrir y luego cada 3 minutos (solo con la app a la vista).
 if (sync) syncNow();

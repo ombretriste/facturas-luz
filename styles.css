@@ -41,10 +41,10 @@
 }
 
 /* Fondos (4 gamas): colores de las manchas en RGB */
-:root, :root[data-wall="voltio"] { --c1: 202 138 4; --c2: 234 179 8; --c3: 250 204 21; --c4: 101 163 13; }
-:root[data-wall="ocean"]  { --c1: 8 145 178;  --c2: 37 99 235;  --c3: 20 184 166; --c4: 79 70 229; }
-:root[data-wall="forest"] { --c1: 22 163 74;  --c2: 101 163 13; --c3: 13 148 136; --c4: 180 130 20; }
-:root[data-wall="sunset"] { --c1: 234 88 12;  --c2: 190 24 93;  --c3: 147 51 234; --c4: 217 119 6; }
+:root, :root[data-wall="voltio"] { --c1: 202 138 4; --c2: 250 204 21; --c3: 234 88 12; --c4: 132 204 22; }
+:root[data-wall="ocean"] { --c1: 2 132 199; --c2: 6 182 212; --c3: 29 78 216; --c4: 14 165 233; }
+:root[data-wall="forest"] { --c1: 22 163 74; --c2: 132 204 22; --c3: 5 150 105; --c4: 101 163 13; }
+:root[data-wall="sunset"] { --c1: 234 88 12; --c2: 220 38 38; --c3: 245 158 11; --c4: 225 29 72; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -2078,13 +2078,13 @@ body.kb-open .sheet { padding-bottom: 16px; border-radius: 22px; }
 /* ---------- Entrada automática (sin nivel de seguridad), como en las otras apps de OmT ---------- */
 .lockscreen.auto { grid-template-rows: 1fr; }
 .lockscreen.auto .ls-top { justify-content: center; padding-bottom: 6vh; }
-.lockscreen.auto .brand-mark { animation: sp-word-in .65s .18s cubic-bezier(.2, .7, .2, 1) both; }
-.lockscreen.auto .ls-version { animation: fade-in .4s .2s ease both; }
+.lockscreen.auto .brand-mark { animation: sp-word-in .4s .08s cubic-bezier(.2, .7, .2, 1) both; }
+.lockscreen.auto .ls-version { animation: fade-in .3s .1s ease both; }
 .splash-veil { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
-body.entering .splash-veil { animation: splash-glass 1.2s ease forwards; }
-body.entering .splash-veil .lockscreen { animation: splash-content .6s ease forwards; }
+body.entering .splash-veil { animation: splash-glass .7s ease forwards; }
+body.entering .splash-veil .lockscreen { animation: splash-content .35s ease forwards; }
 /* Solo se funden (sin transform: las barras fijas no saltan) */
-body.entering .app, body.entering .tabbar, body.entering .profilebar { animation: fade-in-app 1.1s ease both; }
+body.entering .app, body.entering .tabbar, body.entering .profilebar { animation: fade-in-app .6s ease both; }
 @keyframes sp-word-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes fade-in-app { from { opacity: 0; } to { opacity: 1; } }
 @keyframes splash-glass {
@@ -2099,38 +2099,36 @@ body.entering .app, body.entering .tabbar, body.entering .profilebar { animation
   body.entering .app, body.entering .tabbar, body.entering .profilebar { animation-duration: .01s; animation-delay: 0s; }
 }
 
-/* ---------- Logo animado en la entrada (como UnderCTRL): el anillo y la nómina se dibujan, las líneas
-   se escriben una tras otra, los puntos aparecen y luego queda vivo (anillo de puntos girando despacio
-   y un destello que recorre el contorno de la nómina) ---------- */
-.logo-mark .lg-spark { opacity: 0; }
-.lockscreen .logo-mark .lg-ring { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw 1.6s .05s cubic-bezier(.4, 0, .2, 1) forwards; }
-.lockscreen .logo-mark .lg-doc { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw 1.1s .4s cubic-bezier(.5, 0, .3, 1) forwards; }
-.lockscreen .logo-mark .lg-fold { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .45s 1.35s ease-out forwards; }
-.lockscreen .logo-mark .lg-rows { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .8s 1.1s linear forwards; }
-.lockscreen .logo-mark .lg-dot { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: lg-pop .45s cubic-bezier(.3, 1.6, .5, 1) forwards; }
-.lockscreen .logo-mark .lg-dot1 { animation-delay: 1.7s; }
-.lockscreen .logo-mark .lg-dot2 { animation-delay: 1.85s; }
-.lockscreen .logo-mark .lg-dash { transform-box: fill-box; transform-origin: center; animation: fade-in .6s .2s ease both, lg-spin 40s linear infinite; }
-.lockscreen .logo-mark .lg-spark { stroke-dasharray: .07 1.2; stroke-dashoffset: .07; animation: lg-spark 3.2s 2.1s ease-in-out infinite; filter: drop-shadow(0 0 3px #fff); }
+/* ---------- Logo animado en la entrada (como UnderCTRL 2.0): el icono aparece, la nómina se dibuja, las
+   líneas se escriben, los puntos aparecen y un brillo recorre el icono ---------- */
+.logo-mark .lg-shine { opacity: 0; }
+.lockscreen .logo-mark .lg-tile { transform-box: fill-box; transform-origin: center; animation: lg-tile .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.lockscreen .logo-mark .lg-doc { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .5s .22s cubic-bezier(.5, 0, .3, 1) forwards; }
+.lockscreen .logo-mark .lg-fold { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .22s .62s ease-out forwards; }
+.lockscreen .logo-mark .lg-rows { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .4s .5s linear forwards; }
+.lockscreen .logo-mark .lg-dot { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: lg-pop .3s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.lockscreen .logo-mark .lg-dot1 { animation-delay: .78s; }
+.lockscreen .logo-mark .lg-dot2 { animation-delay: .88s; }
+/* Si se cambian los tiempos del brillo, cambiar también SHINE_DELAY_MS y SHINE_CYCLE_MS en app.js */
+.lockscreen .logo-mark .lg-shine { animation: lg-shine 2.4s .95s ease-in-out infinite; }
+@keyframes lg-tile { from { transform: scale(.82); opacity: 0; } }
 @keyframes lg-draw { to { stroke-dashoffset: 0; } }
 @keyframes lg-pop { to { transform: scale(1); } }
-@keyframes lg-spin { to { transform: rotate(360deg); } }
-@keyframes lg-spark {
-  0% { stroke-dashoffset: .07; opacity: 0; }
-  8% { opacity: .9; }
-  45% { stroke-dashoffset: -1; opacity: .9; }
-  50%, 100% { stroke-dashoffset: -1; opacity: 0; }
+@keyframes lg-shine {
+  0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
+  6% { opacity: 1; }
+  40% { transform: translateX(190px) skewX(-18deg); opacity: 1; }
+  41%, 100% { transform: translateX(190px) skewX(-18deg); opacity: 0; }
 }
 /* En la capa que se disuelve al entrar, el logo ya dibujado (sin volver a empezar la animación) */
-.splash-veil .logo-mark .lg-ring, .splash-veil .logo-mark .lg-doc, .splash-veil .logo-mark .lg-fold,
-.splash-veil .logo-mark .lg-rows { animation: none; stroke-dashoffset: 0; }
+.splash-veil .logo-mark .lg-tile { animation: none; }
+.splash-veil .logo-mark .lg-doc, .splash-veil .logo-mark .lg-fold, .splash-veil .logo-mark .lg-rows { animation: none; stroke-dashoffset: 0; }
 .splash-veil .logo-mark .lg-dot { animation: none; transform: none; }
-.splash-veil .logo-mark .lg-dash { animation: none; }
-.splash-veil .logo-mark .lg-spark { animation: none; opacity: 0; }
+.splash-veil .logo-mark .lg-shine { animation: none; opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .lockscreen .logo-mark .lg-ring, .lockscreen .logo-mark .lg-doc, .lockscreen .logo-mark .lg-fold,
+  .lockscreen .logo-mark .lg-tile, .lockscreen .logo-mark .lg-doc, .lockscreen .logo-mark .lg-fold,
   .lockscreen .logo-mark .lg-rows, .lockscreen .logo-mark .lg-dot { animation-duration: .01s; animation-delay: 0s; }
-  .lockscreen .logo-mark .lg-dash, .lockscreen .logo-mark .lg-spark { animation: none; }
+  .lockscreen .logo-mark .lg-shine { animation: none; }
 }
 
 body { overflow-x: clip; }
@@ -2214,6 +2212,94 @@ body { overflow-x: clip; }
 .f-sum .ok-line, .f-sum .warn-line { display: inline-flex; gap: 4px; align-items: center; margin: 0; }
 .hist-chart-box .evo-chart { max-width: 560px; margin: 0 auto; }
 .hist-note { margin: 6px 4px 0; text-align: center; line-height: 1.4; }
+/* ===== Estilo Apple (por defecto, como UnderCTRL 2.0; el estilo OmT es html[data-ui="omt"]) ===== */
+:root[data-ui="apple"] {
+  --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-solid: #1c1c1e;
+  --text: #ffffff; --muted: rgba(235, 235, 245, .6); --line: rgba(84, 84, 88, .65);
+  --accent: #facc15; --accent-fill: #ca8a04; --pos: #30d158; --neg: #ff453a;
+  --tabbar-bg: rgba(22, 22, 24, .78); --radius: 12px; --grad: var(--accent-fill);
+}
+:root[data-ui="apple"][data-theme="light"] {
+  --bg: #f2f2f7; --surface: #ffffff; --surface-2: #e5e5ea; --surface-solid: #ffffff;
+  --text: #000000; --muted: rgba(60, 60, 67, .6); --line: rgba(60, 60, 67, .29);
+  --accent: #a16207; --accent-fill: #a16207; --pos: #248a3d; --neg: #ff3b30;
+  --tabbar-bg: rgba(249, 249, 249, .8);
+}
+:root[data-ui="apple"], :root[data-ui="apple"] body { background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; letter-spacing: -0.01em; }
+:root[data-ui="apple"] body::before, :root[data-ui="apple"] body::after { display: none !important; }
+:root[data-ui="apple"] #view { -webkit-mask-image: none; mask-image: none; }
+
+/* Barra superior: material translúcido, título grande */
+:root[data-ui="apple"] .topbar { background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+:root[data-ui="apple"] .brand { font-weight: 700; font-size: 28px; letter-spacing: .005em; }
+:root[data-ui="apple"] .topbar .subtitle, :root[data-ui="apple"][data-theme] .topbar .subtitle { background: none; color: var(--accent); -webkit-text-fill-color: currentColor; letter-spacing: 0; font-size: 13px; font-weight: 600; text-transform: none; }
+:root[data-ui="apple"] .icon-btn { border: 0; border-radius: 50%; background: var(--surface); color: var(--accent); width: 36px; height: 36px; }
+:root[data-ui="apple"] .icon-btn svg { stroke-width: 1.8; }
+:root[data-ui="apple"] .mini-btn { border: 0; background: var(--surface-2); }
+
+/* Cifra principal en SF Pro Rounded, como Cartera o Bolsa */
+:root[data-ui="apple"] .net { font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-weight: 600; font-size: 40px; letter-spacing: -0.02em; }
+:root[data-ui="apple"] .hero .label, :root[data-ui="apple"] .composition .label, :root[data-ui="apple"] .opt-label, :root[data-ui="apple"] .mov-title, :root[data-ui="apple"] .bs-head .label {
+  text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 400; color: var(--muted); }
+:root[data-ui="apple"] .group h2 { text-transform: uppercase; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted); margin: 0 0 7px 16px; }
+:root[data-ui="apple"] .group h2.with-action .link-btn-text { color: var(--accent); font-size: 15px; }
+
+/* Cuadros: celdas agrupadas sin borde */
+:root[data-ui="apple"] .pill { border: 0; border-radius: var(--radius); background: var(--surface); padding: 12px 14px; }
+:root[data-ui="apple"] .pill .label { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--muted); }
+:root[data-ui="apple"] .pill .amount { font-family: ui-rounded, -apple-system, sans-serif; font-weight: 600; font-size: clamp(15px, 5vw, 20px); }
+
+/* Listas agrupadas (Ajustes): una sola tarjeta con separadores */
+:root[data-ui="apple"] .list, :root[data-ui="apple"] .proj-scroll, :root[data-ui="apple"] .movs, :root[data-ui="apple"] .adm-list { border: 0; background: var(--surface); border-radius: var(--radius); }
+:root[data-ui="apple"] .blocks { gap: 0; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+:root[data-ui="apple"] .block { border: 0; border-radius: 0; background: transparent; min-height: 52px; padding: 8px 14px 8px 16px; gap: 14px; }
+:root[data-ui="apple"] .block::before { display: none; }
+:root[data-ui="apple"] .block + .block::after { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: .5px; background: var(--line); }
+:root[data-ui="apple"] .block:active { transform: none; background: var(--surface-2); }
+:root[data-ui="apple"] .block .cat-name, :root[data-ui="apple"] .block .amount { font-size: 17px; font-weight: 400; }
+:root[data-ui="apple"] .chev { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+@media (min-width: 700px) { :root[data-ui="apple"] .blocks { grid-template-columns: 1fr; } }
+
+/* Iconos: cuadrado redondeado de color con el símbolo en blanco */
+:root[data-ui="apple"] .cat-icon { border: 0; border-radius: 8px; width: 30px; height: 30px; flex: 0 0 30px; background: var(--block-color, var(--accent-fill)); color: #fff !important; }
+:root[data-ui="apple"] .cat-icon svg { width: 18px; height: 18px; stroke-width: 1.9; }
+
+/* Botones */
+:root[data-ui="apple"] .add-btn { border: 0; background: var(--surface); color: var(--accent); border-radius: var(--radius); font-weight: 400; justify-content: flex-start; padding-left: 16px; }
+:root[data-ui="apple"] .done-btn, :root[data-ui="apple"] .toast-action { background: var(--accent-fill); color: #fff; border-radius: 999px; font-weight: 600; }
+:root[data-ui="apple"] .text-btn { color: var(--accent); }
+:root[data-ui="apple"] .text-btn.done-btn { color: #fff; }
+:root[data-ui="apple"] .seg { background: color-mix(in srgb, var(--muted) 24%, transparent); border: 0; border-radius: 9px; padding: 2px; }
+:root[data-ui="apple"] .seg button { border-radius: 7px; color: var(--text); }
+:root[data-ui="apple"] .seg button.on { background: var(--surface-2); color: var(--text); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+:root[data-ui="apple"][data-theme="light"] .seg button.on { background: #fff; }
+:root[data-ui="apple"] .chip { border-color: transparent; background: var(--surface); }
+:root[data-ui="apple"] .chip.on { background: var(--accent-fill); color: #fff; border-color: transparent; }
+
+/* Barras de abajo: material translúcido con línea fina */
+:root[data-ui="apple"] .tabbar, :root[data-ui="apple"] .profilebar { background: var(--tabbar-bg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--line); }
+:root[data-ui="apple"] .tab[aria-current] { color: var(--accent); }
+:root[data-ui="apple"] .tab[aria-current]::before { display: none; }
+:root[data-ui="apple"] .pchip.on { border-color: var(--accent); }
+
+/* Hojas: como las de iOS */
+:root[data-ui="apple"] .sheet, :root[data-ui="apple"] .menu { border: 0; background: var(--surface-solid); }
+:root[data-ui="apple"] .sheet { border-radius: 14px 14px 0 0; }
+:root[data-ui="apple"] .sheet-backdrop.center .sheet { border-radius: 14px; border: 0; }
+:root[data-ui="apple"] .sheet-title { font-weight: 600; font-size: 17px; text-align: center; }
+:root[data-ui="apple"] .menu { border-radius: 13px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+:root[data-ui="apple"] .field { border: 0; background: var(--surface-2); border-radius: 10px; }
+:root[data-ui="apple"][data-theme="light"] .field { background: #f2f2f7; }
+
+/* Reparto del bruto */
+:root[data-ui="apple"] .bar { height: 8px; border-radius: 4px; gap: 2px; }
+
+/* Instrucciones de uso */
+:root[data-ui="apple"] .help-sec { border: 0; border-radius: var(--radius); background: var(--surface); }
+:root[data-ui="apple"] .help-sec summary .cat-icon { background: var(--accent-fill); }
+:root[data-ui="apple"] .help-sec summary b { font-size: 17px; }
+
+
 /* Gráfico de precio deslizable */
 .pc-read { margin: 0 2px 8px; min-height: 2.6em; text-align: center; line-height: 1.35; }
 .pc-read b { color: var(--text, #fff); font-weight: 600; }
