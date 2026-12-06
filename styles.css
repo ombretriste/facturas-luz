@@ -2318,3 +2318,17 @@ body { overflow-x: clip; }
 .pc-sel { fill: rgba(250, 204, 21, .12); stroke: rgba(250, 204, 21, .5); stroke-width: 1; }
 .ay-head .mv-amt .pf-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); text-align: right; }
 .ay-head .pf-amt { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+/* Barra de arriba con el icono y el nombre de la app (como MarketCTRL, SheetCTRL, SplitCTRL); el
+   nombre de cada pantalla va como título grande al principio de la página */
+.brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo-slot { display: inline-flex; flex: none; }
+.topbar .logo-slot .logo-mark { filter: none; width: 30px; height: 30px; }
+.topbar .brand { font-size: 22px; line-height: 1; overflow: visible; }
+.brand b { font-weight: inherit; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+:root[data-ui="apple"] .topbar .brand { font-weight: 700; font-size: 24px; letter-spacing: .005em; }
+#back-btn:not([hidden]) + .brand-wrap .logo-slot { display: none; }
+.page-head { display: flex; flex-direction: column; gap: 2px; margin: 4px 2px 14px; }
+.page-sub { font-size: 13px; font-weight: 600; color: var(--accent); }
+.page-title { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }
+:root[data-ui="omt"] .page-title { font-weight: 300; font-size: 28px; letter-spacing: .01em; }
+:root[data-ui="omt"] .page-sub { text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }

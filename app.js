@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -947,10 +947,11 @@ function render() {
   $('profilebar').hidden = locked || data.profiles.length < 2;
   if (!$('profilebar').hidden) buildProfileBar();
   $('back-btn').hidden = screen === 'summary';
-  $('subtitle').textContent = locked ? '' : viewName();
   const bill = screen.startsWith('bill:') ? findBill(screen.slice(5)) : null;
   if (screen.startsWith('bill:') && !bill) screen = 'bills';
-  $('title').textContent = locked ? '' : screen === 'summary' ? 'Resumen' : bill ? 'Factura' : screenByKey[screen].label;
+  // Arriba va el nombre de la app (como MarketCTRL, SheetCTRL…); el de la pantalla, con la vivienda
+  // encima, es el título grande al principio de la página
+  const pageTitle = locked ? '' : screen === 'summary' ? 'Resumen' : bill ? 'Factura' : screenByKey[screen].label;
   const tabKey = bill ? 'bills' : screenByKey[screen]?.parent ?? screen;
   $('tabbar').querySelectorAll('.tab').forEach((b) => b.toggleAttribute('aria-current', b.dataset.tab === tabKey));
 
@@ -963,6 +964,12 @@ function render() {
     : screen === 'compare' ? renderCompare()
     : screen === 'help' ? renderHelp()
     : renderDocuments();
+  if (!locked) {
+    const head = document.createElement('header');
+    head.className = 'page-head';
+    head.innerHTML = `<span class="page-sub">${esc(viewName())}</span><h1 class="page-title">${esc(pageTitle)}</h1>`;
+    el.prepend(head);
+  }
   const dir = navDir;
   navDir = null;
   swapView(el, locked ? null : dir);
@@ -1110,6 +1117,9 @@ function logoSVG(size = 132) {
       <circle class="lg-dot lg-dot2" cx="28" cy="84" r="3.4" fill="#fff" stroke="none"/>
     </svg>`;
 }
+
+// Icono de la app en la barra de arriba (junto al nombre)
+document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
 
 function openPopover(anchor, items) {
   const menu = $('menu');
