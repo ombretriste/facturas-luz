@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -649,7 +649,7 @@ const billPeriod = (b) => { const s = billStart(b), e = billEnd(b); return `${fm
 const billShort = (b) => { const s = billStart(b), e = billEnd(b); const ms = MONTHS_SHORT[Number(s.slice(5, 7)) - 1], me = MONTHS_SHORT[Number(e.slice(5, 7)) - 1]; return ms === me ? ms : `${ms}–${me}`; };
 const billTitle = (b) => { const e = billEnd(b); const m = MONTHS[Number(e.slice(5, 7)) - 1]; return `Factura de ${m} ${e.slice(0, 4)}`; };
 
-// Cifras: kWh (no se ocultan: no son dinero) y precios unitarios (sí, con el ojo)
+// Cifras: kWh y precios unitarios
 const kwhText = (n, dec = 0) => `${(n || 0).toLocaleString(LOCALE, { maximumFractionDigits: dec, minimumFractionDigits: dec, useGrouping: 'always' })} kWh`;
 const priceText = (x, unit = '€/kWh', dec = 4) => (isPrivate() ? MASK : `${(x || 0).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${unit}`);
 const pctPlain = (x, dec = 0) => `${(x * 100).toLocaleString(LOCALE, { maximumFractionDigits: dec, minimumFractionDigits: dec })} %`;
@@ -949,8 +949,8 @@ function render() {
   $('back-btn').hidden = screen === 'summary';
   const bill = screen.startsWith('bill:') ? findBill(screen.slice(5)) : null;
   if (screen.startsWith('bill:') && !bill) screen = 'bills';
-  // Arriba va el nombre de la app (como MarketCTRL, SheetCTRL…); el de la pantalla, con la vivienda
-  // encima, es el título grande al principio de la página
+  // Arriba va el nombre de la app (como MarketCTRL, SheetCTRL…); el de la pantalla es el título grande
+  // al principio de la página
   const pageTitle = locked ? '' : screen === 'summary' ? 'Resumen' : bill ? 'Factura' : screenByKey[screen].label;
   const tabKey = bill ? 'bills' : screenByKey[screen]?.parent ?? screen;
   $('tabbar').querySelectorAll('.tab').forEach((b) => b.toggleAttribute('aria-current', b.dataset.tab === tabKey));
@@ -964,10 +964,12 @@ function render() {
     : screen === 'compare' ? renderCompare()
     : screen === 'help' ? renderHelp()
     : renderDocuments();
-  if (!locked) {
+  // La vivienda va arriba junto al logo (como la planta en Up to 40 %); el Resumen no lleva título
+  $('home-name').textContent = locked ? '' : viewName();
+  if (!locked && screen !== 'summary') {
     const head = document.createElement('header');
     head.className = 'page-head';
-    head.innerHTML = `<span class="page-sub">${esc(viewName())}</span><h1 class="page-title">${esc(pageTitle)}</h1>`;
+    head.innerHTML = `<h1 class="page-title">${esc(pageTitle)}</h1>`;
     el.prepend(head);
   }
   const dir = navDir;
@@ -1008,7 +1010,7 @@ const HELP = [
     '<b>Instálala en el móvil</b> para abrirla como una app más: en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú de los tres puntos › <b>Instalar aplicación</b>. En el ordenador funciona en el navegador.',
     'Al abrirla se entra con <b>Face ID</b> (o Touch ID, huella o Windows Hello), con un <b>código</b> o sin protección, según lo elegido en <b>⋯ › Nivel de seguridad</b>.',
     'Las facturas y sus PDF se guardan <b>en el dispositivo</b>. Para tenerlos en varios (móvil, iPad, ordenador) activa la sincronización en la nube.',
-    'La flecha de arriba a la izquierda, o <b>deslizar desde el borde izquierdo</b>, vuelve atrás. La flecha curva <b>deshace</b> el último cambio y el <b>ojo</b> oculta los importes.',
+    'La flecha de arriba a la izquierda, o <b>deslizar desde el borde izquierdo</b>, vuelve atrás. La flecha curva <b>deshace</b> el último cambio.',
     'El <b>selector de año</b> cambia el año de todas las pantallas; se desliza para ver los anteriores.',
   ] },
   { icon: 'users', title: 'Viviendas', items: [
@@ -1560,12 +1562,28 @@ function periodBar(t, title = 'Consumo por periodos') {
 }
 
 // ---------- Resumen ----------
+// Resumen en modo tarjeta (como Up to 40 %): gasto del año, anillo con a qué se va el dinero y el
+// precio medio en el centro, y cuatro datos. Al pulsarla se abre el resumen completo (openSummaryPop).
+// Anillo de reparto: energía, potencia, impuestos y otros en blanco con distinta opacidad
+function splitRing(t, size = 76) {
+  const r = 32, c = 2 * Math.PI * r;
+  const parts = SPLIT.map(([k]) => Math.max(0, t[k] || 0));
+  const sum = parts.reduce((a, v) => a + v, 0);
+  let off = 0;
+  const op = [1, .7, .45, .3];
+  const segs = sum > 0 ? parts.map((v, i) => {
+    const len = (v / sum) * c;
+    const seg = len > 0.5 ? `<circle cx="38" cy="38" r="${r}" fill="none" stroke="#fff" stroke-opacity="${op[i]}" stroke-width="8" stroke-dasharray="${Math.max(0, len - 2).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>` : '';
+    off += len;
+    return seg;
+  }).join('') : '';
+  return `<svg viewBox="0 0 76 76" width="${size}" height="${size}" aria-hidden="true"><circle cx="38" cy="38" r="${r}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="8"/>${segs}</svg>`;
+}
 function renderSummary() {
   const profiles = viewProfiles();
   const t = yearAgg(selYear, profiles);
   const prev = yearAgg(selYear - 1, profiles);
   const nBills = billsOfYear(selYear, profiles).length;
-  const months = [...monthMap(allBills(profiles)).keys()].filter((ym) => ym.startsWith(`${selYear}-`)).length;
   const dp = deltaPct(t.price, prev.price);
   const blockValue = {
     bills: nBills ? `${nBills}` : '',
@@ -1574,36 +1592,42 @@ function renderSummary() {
     compare: '',
   };
   const hasAny = allBills(profiles).length > 0;
+  const priv = isPrivate();
+  const p3 = (x) => (priv ? MASK : x.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
   const el = document.createElement('div');
   el.innerHTML = `
     <div class="summary-grid"><div class="sum-left">
-    <section class="hero">
-      <p class="label">Gasto en luz ${selYear}</p>
-      <div class="net-row">
-        <p class="net amount">${money(t.total)}</p>
-        ${isTotal() ? '' : `<button class="icon-btn add-bill-btn" type="button" aria-label="Subir facturas" title="Subir facturas">${icon('upload', 20)}</button>`}
-      </div>
-      <p class="muted small">${t.total ? `${nBills} ${nBills === 1 ? 'factura' : 'facturas'} · ${months} ${months === 1 ? 'mes' : 'meses'} · media mensual ${money(t.total / Math.max(1, t.days / 30.44))}` : 'Aún no hay facturas de este año.'}</p>
-    </section>
-    <section class="summary">
-      <div class="pill"><span class="label">Consumo</span><span class="amount">${t.kwh ? kwhText(t.kwh) : '—'}</span></div>
-      <div class="pill"><span class="label">Precio medio${dp != null && !isPrivate() ? ` <small class="${dp > 0 ? 'neg' : 'pos'}">${dp > 0 ? '+' : ''}${pctPlain(dp)}</small>` : ''}</span><span class="amount">${t.kwh ? priceText(t.price, '€/kWh', 3) : '—'}</span></div>
-      <div class="pill"><span class="label">Al día</span><span class="amount">${t.days ? money(t.perDay) : '—'}</span></div>
-      <div class="pill"><span class="label">Consumo al día</span><span class="amount">${t.days ? kwhText(t.kwhDay, 1) : '—'}</span></div>
-    </section>
+    <button class="sum-card" type="button" aria-label="Ver el resumen de ${selYear}">
+      <span class="sc-shine"></span>
+      <span class="sc-top"><span class="sc-pill">${icon('bolt', 14)} ${selYear}</span><span class="sc-pct">${dp != null && !priv ? `Precio ${dp > 0 ? '+' : ''}${pctPlain(dp)} vs ${selYear - 1}` : `${nBills} ${nBills === 1 ? 'factura' : 'facturas'}`}</span></span>
+      <span class="sc-body"><span class="sc-ring">${splitRing(t)}<b>${t.kwh ? p3(t.price) : '—'}<small>€/kWh</small></b></span>
+        <span class="sc-text"><span class="sc-big">${money(t.total)}</span><span class="sc-label">gastados en luz en ${selYear}</span><span class="sc-sub">${t.total ? `${nBills} ${nBills === 1 ? 'factura' : 'facturas'} · ${money(t.total / Math.max(1, t.days / 30.44))} al mes` : 'Aún no hay facturas de este año'}</span></span></span>
+      <span class="sc-chips">
+        <span class="sc-chip"><b>${t.kwh ? Math.round(t.kwh).toLocaleString(LOCALE) : '—'}</b><small>kWh</small></span>
+        <span class="sc-chip"><b>${t.kwh ? kwhText(t.kwhDay, 1).replace(' kWh', '') : '—'}</b><small>kWh/día</small></span>
+        <span class="sc-chip"><b>${t.days ? money(t.perDay) : '—'}</b><small>al día</small></span>
+        <span class="sc-chip"><b>${t.kwh ? p3(t.energyPrice) : '—'}</b><small>solo energía</small></span>
+      </span>
+      <span class="sc-foot"><span>${months2(t)}</span><span class="sc-tap">Ver resumen ${icon('chevron', 14)}</span></span>
+    </button>
     ${yearSelector()}
-    ${splitBar(t)}
     ${hasAny ? '' : `
     <section class="group demo-box">
       <div class="list demo-card">
-        <p class="muted small">Todavía no has subido ninguna factura. Pulsa ${icon('upload', 14)} para añadir la primera (el PDF que te manda tu comercializadora) o mira cómo queda la app con datos de ejemplo.</p>
+        <p class="muted small">Todavía no has subido ninguna factura. Pulsa «Subir facturas» para añadir la primera (el PDF que te manda tu comercializadora) o mira cómo queda la app con datos de ejemplo.</p>
         <button class="add-btn demo-load" type="button">${icon('sparkle', 18)} Ver con datos de ejemplo</button>
       </div>
     </section>`}
     </div><div class="sum-right">
     <section class="group">
       <h2>Bloques</h2>
-      <div class="blocks">${SCREENS.map((b) => `
+      <div class="blocks">
+        ${isTotal() ? '' : `<button class="block add-bill-btn" type="button" style="--block-color:#f59e0b">
+          <span class="cat-icon" style="color:#f59e0b">${icon('upload')}</span>
+          <span class="cat-text"><span class="cat-name">Subir facturas</span></span>
+          <span class="amount"></span>
+          <span class="chev">${icon('chevron', 16)}</span>
+        </button>`}${SCREENS.map((b) => `
         <button class="block" type="button" data-go="${b.key}" style="--block-color:${b.color}">
           <span class="cat-icon" style="color:${b.color}">${icon(b.key)}</span>
           <span class="cat-text"><span class="cat-name">${b.label}</span></span>
@@ -1614,11 +1638,60 @@ function renderSummary() {
     </section>
     </div></div>`;
   bindYearSelector(el);
+  el.querySelector('.sum-card').addEventListener('click', () => { track('/resumen'); openSummaryPop(); });
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go, 'forward')));
   el.querySelector('.add-bill-btn')?.addEventListener('click', () => openBillSheet());
   el.querySelector('.demo-load')?.addEventListener('click', loadDemo);
   el.querySelector('.demo-clear')?.addEventListener('click', clearDemo);
   return el;
+}
+// Pie de la tarjeta: meses con facturas del año
+function months2(t) {
+  const n = [...monthMap(allBills(viewProfiles())).keys()].filter((ym) => ym.startsWith(`${selYear}-`)).length;
+  return t.total ? `${n} ${n === 1 ? 'mes' : 'meses'} con facturas` : 'Sin facturas';
+}
+
+// Resumen grande del año (emergente): cabe entero en la pantalla, sin desplazarse
+function openSummaryPop() {
+  const profiles = viewProfiles();
+  const t = yearAgg(selYear, profiles);
+  const prev = yearAgg(selYear - 1, profiles);
+  const dp = deltaPct(t.price, prev.price);
+  const dk = prev.kwhDay ? deltaPct(t.kwhDay, prev.kwhDay) : null;
+  const priv = isPrivate();
+  const p3 = (x) => (priv ? MASK : `${x.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €/kWh`);
+  const vs = (d) => (d == null || priv ? '' : ` · <span class="${d > 0 ? 'neg' : 'pos'}">${d > 0 ? '+' : ''}${pctPlain(d, 1)}</span> vs ’${String(selYear - 1).slice(2)}`);
+  const parts = SPLIT.map(([k, l, c]) => [l, c, t[k] || 0]).filter((p) => p[2] > 0.005);
+  const psum = parts.reduce((a, p) => a + p[2], 0);
+  const per = (t.p1 || 0) + (t.p2 || 0) + (t.p3 || 0);
+  const pp = (k) => `${Math.round(((t[k] || 0) / per) * 100)} %`;
+  const row = (ic, color, label, sub, val) => `<div class="sp2-row"><span class="sp2-ic" style="background:${color}">${icon(ic, 18)}</span><span>${label}<small>${sub}</small></span><b>${val}</b></div>`;
+  const back = newSheet();
+  back.className = 'sheet-backdrop blur center';
+  back.innerHTML = `<div class="sheet sum-pop" role="dialog" aria-modal="true" aria-label="Resumen de ${selYear}">
+    <div class="sp2-hero"><span class="sc-ring">${splitRing(t, 96)}<b>${t.kwh ? (priv ? MASK : t.price.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 })) : '—'}<small>€/kWh</small></b></span>
+      <span class="sc-text"><h2>${selYear} · ${esc(viewName())}</h2><span class="sc-big">${money(t.total)}</span><span class="sc-label">gastados en luz</span><span class="sc-sub">${t.days ? `${money(t.perDay)}/día · ${money(t.total / Math.max(1, t.days / 30.44))}/mes` : 'Sin facturas de este año'}</span></span></div>
+    ${psum > 0 && !priv ? `<div class="sp2-sec"><p>A qué se va el dinero</p>
+      <div class="sp2-bar">${parts.map(([, c, v]) => `<i style="width:${(v / psum) * 100}%;background:${c}"></i>`).join('')}</div>
+      <div class="sp2-legend">${parts.map(([l, c, v]) => `<span style="--dot:${c}">${l} ${money(v)}</span>`).join('')}</div></div>` : ''}
+    <div class="sp2-sec"><p>Consumo</p>
+      <div class="sp2-list">
+        ${row('usage', '#34c759', 'Consumo', `${t.days ? `${kwhText(t.kwhDay, 1)} al día` : '—'}${vs(dk)}`, t.kwh ? kwhText(t.kwh) : '—')}
+        ${per > 0 ? row('evolution', '#5e5ce6', 'Por periodos', `punta ${pp('p1')} · llano ${pp('p2')}`, `${pp('p3')} valle`) : ''}
+      </div></div>
+    <div class="sp2-sec"><p>Precio</p>
+      <div class="sp2-list">
+        ${row('price', '#f59e0b', 'Precio medio', `todo incluido${vs(dp)}`, t.kwh ? p3(t.price) : '—')}
+        ${row('bolt', '#0a84ff', 'Solo energía', 'sin impuestos ni fijos', t.kwh ? p3(t.energyPrice) : '—')}
+        ${row('compare', '#ff9f0a', 'Potencia', `${t.days ? `${money(t.power / t.days)}/día` : '—'} · fija ${t.total && !priv ? pctPlain((t.power + t.other) / t.total) : '—'}`, money(t.power))}
+      </div></div>
+    <button class="done-btn" type="button">Cerrar</button>
+  </div>`;
+  back.addEventListener('click', (e) => { if (e.target.closest('.done-btn')) closeSheet(); });
+  // Todo tiene que caber sin desplazarse: con letra grande o pantallas bajas se compacta
+  const pop = back.querySelector('.sum-pop');
+  if (pop.scrollHeight > pop.clientHeight + 1) pop.classList.add('tight');
+  if (pop.scrollHeight > pop.clientHeight + 1) pop.classList.add('tighter');
 }
 
 // ---------- Facturas (lista por años plegables) ----------
@@ -2902,13 +2975,16 @@ const WALLS = {
   sunset: { name: 'Atardecer', c: ['234 88 12', '220 38 38', '245 158 11', '225 29 72'] },
 };
 const lightQuery = matchMedia('(prefers-color-scheme: light)');
-let display = { theme: 'auto', wall: 'voltio', ui: 'apple', ...load(DISPLAY_KEY, {}) };
+// Tamaño de la letra: todos los textos se escalan igual (--fs en styles.css), como en Mi comunidad
+const TEXT_SIZES = [['normal', 'Normal'], ['grande', 'Grande'], ['muy-grande', 'Muy grande']];
+let display = { theme: 'auto', wall: 'voltio', ui: 'apple', text: 'normal', ...load(DISPLAY_KEY, {}) };
 function applyDisplay() {
   const light = display.theme === 'light' || (display.theme === 'auto' && lightQuery.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = WALLS[display.wall] ? display.wall : 'voltio';
   const apple = display.ui !== 'omt';
   document.documentElement.dataset.ui = apple ? 'apple' : 'omt';
+  document.documentElement.dataset.text = TEXT_SIZES.some(([k]) => k === display.text) ? display.text : 'normal';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', apple ? (light ? '#f2f2f7' : '#000000') : light ? '#faf8ee' : '#0f0d05');
 }
 lightQuery.addEventListener?.('change', () => { if (display.theme === 'auto') applyDisplay(); });
@@ -2932,6 +3008,11 @@ function openDisplaySheet() {
             `<button type="button" data-theme-opt="${v}" class="${display.theme === v ? 'on' : ''}">${l}</button>`).join('')}
         </div>
         <p class="muted small">${display.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
+        <p class="opt-label">Tamaño de la letra</p>
+        <div class="seg full" role="group" aria-label="Tamaño de la letra">
+          ${TEXT_SIZES.map(([v, l]) => `<button type="button" data-text-opt="${v}" class="${display.text === v ? 'on' : ''}" aria-pressed="${display.text === v}">${l}</button>`).join('')}
+        </div>
+        <p class="muted small">Agranda todos los textos de la app por igual.</p>
         <p class="opt-label">Estilo</p>
         <div class="seg full" role="group" aria-label="Estilo">
           ${[['apple', 'Apple'], ['omt', 'OmT']].map(([v, l]) =>
@@ -2947,6 +3028,9 @@ function openDisplaySheet() {
       </div>`;
     back.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
       display.theme = b.dataset.themeOpt; save(DISPLAY_KEY, display); applyDisplay(); draw();
+    }));
+    back.querySelectorAll('[data-text-opt]').forEach((b) => b.addEventListener('click', () => {
+      display.text = b.dataset.textOpt; save(DISPLAY_KEY, display); applyDisplay(); draw(); render();
     }));
     back.querySelectorAll('[data-ui-opt]').forEach((b) => b.addEventListener('click', () => {
       display.ui = b.dataset.uiOpt; save(DISPLAY_KEY, display); applyDisplay(); draw();
@@ -2977,19 +3061,8 @@ function showToast(msg, { warn = false, action = null } = {}) {
   toastTimer = setTimeout(() => { t.hidden = true; }, action ? 15000 : warn ? 9000 : 4000);
 }
 
-// ---------- Privacidad ----------
-function setPrivate(on) {
-  document.body.classList.toggle('private', on);
-  const label = on ? 'Mostrar importes' : 'Ocultar importes';
-  $('toggle-privacy').setAttribute('aria-label', label);
-  $('toggle-privacy').title = label;
-  save(PRIVACY_KEY, on);
-  if (unlocked) render();
-}
-
 // ---------- Inicio ----------
 $('back-btn').addEventListener('click', back);
-$('toggle-privacy').addEventListener('click', () => setPrivate(!isPrivate()));
 $('undo-btn').addEventListener('click', undo);
 $('menu-btn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -3043,7 +3116,8 @@ if (vv) {
 applyDisplay();
 buildTabbar();
 updateUndoBtn();
-setPrivate(load(PRIVACY_KEY, false));
+// Sin botón de ocultar importes (no hace falta en esta app): se borra la preferencia antigua
+try { localStorage.removeItem(PRIVACY_KEY); } catch (_) { /* sin almacenamiento */ }
 go('lock');
 // La espera cuenta desde que la animación del logo empieza de verdad (al pintarse la pantalla, que en
 // un arranque lento puede ser tarde), así la transición siempre llega con el destello ya apagado.

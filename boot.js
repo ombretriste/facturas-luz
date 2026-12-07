@@ -8,6 +8,7 @@ try {
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   document.documentElement.dataset.wall = d.wall || 'voltio';
   document.documentElement.dataset.ui = d.ui === 'omt' ? 'omt' : 'apple';
+  document.documentElement.dataset.text = d.text === 'grande' || d.text === 'muy-grande' ? d.text : 'normal';
 } catch (e) {}
 
 // Vercel Web Analytics: sin cookies; solo visitas y las funciones que se abren. Se quita de la
