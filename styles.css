@@ -2412,3 +2412,73 @@ body { overflow-x: clip; }
 .sum-pop.tighter .sp2-hero .sc-ring b { font-size: calc(14px * var(--fs)); }
 .sum-pop.tighter { gap: 6px; }
 .sum-pop { max-height: calc(100dvh - 20px); }
+
+/* ===== iPad: pestañas como menú de botones (como PayCTRL y UnderCTRL) flotando abajo, sin barra sólida ===== */
+@media (min-width: 700px) {
+  .app { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .tabbar {
+    position: fixed;
+    left: 50%; right: auto; top: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 48px);
+    height: auto;
+    display: flex;
+    justify-content: flex-start;
+    gap: 2px;
+    margin: 0;
+    box-shadow: 0 10px 30px var(--shadow);
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    -webkit-backdrop-filter: saturate(160%) blur(18px);
+    backdrop-filter: saturate(160%) blur(18px);
+    overflow-x: auto; /* si no caben, se desplazan hacia los lados */
+    scroll-snap-type: x proximity;
+    z-index: 15;
+  }
+  .tab {
+    flex: 1 0 auto; min-width: 0; max-width: none;
+    flex-direction: row; justify-content: center; align-items: center; gap: 7px;
+    padding: 10px 12px; border-radius: 11px;
+    font-size: calc(16px * var(--fs)); letter-spacing: 0;
+    scroll-snap-align: center;
+  }
+  .tab svg { width: 22px; height: 22px; flex: none; }
+  .tab[aria-current] { background: var(--grad); color: #fff; }
+  .tab[aria-current]::before { display: none; }
+  :root[data-ui="apple"] .tabbar { border: 0; background: var(--tabbar-bg); border-radius: 12px; }
+  :root[data-ui="apple"] .tab[aria-current] { background: var(--surface-2); color: var(--accent); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
+  :root[data-ui="apple"][data-theme="light"] .tab[aria-current] { background: #fff; }
+
+  /* Perfiles: cápsula flotante centrada, encima de las pestañas (sin barra sólida) */
+  .profilebar, :root[data-ui="apple"] .profilebar {
+    left: 50%; right: auto; bottom: calc(env(safe-area-inset-bottom) + 80px); /* encima de las pestañas */
+    transform: translateX(-50%);
+    max-width: calc(100vw - 48px);
+    height: auto; padding: 5px;
+    border: 1px solid var(--line); border-radius: 999px;
+    box-shadow: 0 10px 30px var(--shadow);
+  }
+  :root[data-ui="apple"] .profilebar { border: 0; }
+
+  /* Menú ⋯ y ventanas a la medida de la pantalla */
+  .menu { min-width: 300px; padding: 8px; border-radius: 16px; }
+  .menu-item { padding: 14px; gap: 14px; }
+  .menu-item svg { width: 24px; height: 24px; }
+  .sheet { max-width: 640px; padding: 26px 24px 22px; }
+  .toast { bottom: calc(env(safe-area-inset-bottom) + 140px); } /* encima de perfiles y pestañas */
+  .evo-chart { max-height: 230px; } /* Evolución y Proyección: el gráfico no crece con todo el ancho */
+  /* Tablas (facturas por años, consumo por meses, precio por años y por factura): letra algo mayor */
+  .amort-cols { font-size: calc(12px * var(--fs)); }
+  .amort-row { font-size: calc(16px * var(--fs)); padding-top: 9px; padding-bottom: 9px; }
+  .mv-year-head .mv-type, .mv-year-head .mv-amt { font-size: calc(18px * var(--fs)); }
+  .ay-head .mv-amt .pf-sub { font-size: calc(12.5px * var(--fs)); }
+  .amort-note { font-size: calc(14px * var(--fs)); }
+}
+
+/* Botón Cerrar del resumen emergente: alto, como el de Up to 40 % */
+.sum-pop .done-btn { padding: 14px 22px; border-radius: 999px; font-size: calc(17px * var(--fs)); font-weight: 600; }
+.sum-pop.tighter .done-btn { padding-top: 11px; padding-bottom: 11px; }

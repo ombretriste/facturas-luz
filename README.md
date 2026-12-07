@@ -2,13 +2,14 @@
 
 *by OmT Finance*
 
-Versión **0.8.0**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
+Versión **0.9.0**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
 
 Web app (PWA) para guardar tus facturas de la luz: las lee solas desde el PDF, ordena sus datos y analiza el consumo, el precio y si te compensa otra oferta. Misma estructura y estética que PayCTRL, en amarillo eléctrico (ámbar → amarillo → limón).
 
 - **Estilo Apple** por defecto (fondo liso, listas agrupadas, iconos en cuadrados de color, SF Pro Rounded, colores del sistema), con el estilo OmT de fondos de color como opción en Opciones de visualización, igual que UnderCTRL 2.0 y PayCTRL 2.0.
 - **Barra de arriba** con el icono, el nombre de la app y la vivienda al lado (como MarketCTRL y Up to 40 %); el nombre de cada pantalla va como título grande al principio de la página (el Resumen no lleva título).
 - **Resumen en modo tarjeta** (como Up to 40 %): gasto del año, anillo con el reparto (energía, potencia, impuestos, otros) y el €/kWh medio, y cuatro datos (kWh, kWh/día, €/día, solo energía). Al tocarla se abre el resumen completo en un emergente que cabe entero en la pantalla (se compacta solo con letra grande o pantallas bajas).
+- **iPad**: pestañas flotando abajo como menú de botones en una cápsula desplazable, viviendas en cápsula encima (como PayCTRL y UnderCTRL), y tablas (facturas, consumo por meses, precio por años y por factura) con letra algo mayor.
 - **Tamaño de la letra** (Opciones de visualización): Normal, Grande (×1,12) o Muy grande (×1,25); todos los tamaños del CSS van como `calc(Npx * var(--fs))`, como en Mi comunidad.
 - **Entrada** con el icono animado (rayo blanco sobre degradado ámbar: aparece, se dibuja el rayo y lo recorre un brillo), el doble de rápida y Face ID / código / sin protección, como el resto de apps de OmT.
 - **Resumen** del año: gasto en luz, consumo, precio medio por kWh (todo incluido, con su variación frente al año anterior), gasto al día, consumo al día y a qué se va el dinero (energía, potencia, impuestos, otros). Bloques Facturas, Consumo, Precio y Comparar.

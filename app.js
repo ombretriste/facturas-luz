@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.9.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -954,6 +954,13 @@ function render() {
   const pageTitle = locked ? '' : screen === 'summary' ? 'Resumen' : bill ? 'Factura' : screenByKey[screen].label;
   const tabKey = bill ? 'bills' : screenByKey[screen]?.parent ?? screen;
   $('tabbar').querySelectorAll('.tab').forEach((b) => b.toggleAttribute('aria-current', b.dataset.tab === tabKey));
+  // Si las pestañas no caben (iPad pequeño), la elegida se desplaza a la vista
+  const curTab = $('tabbar').querySelector('.tab[aria-current]');
+  if (curTab && $('tabbar').scrollWidth > $('tabbar').clientWidth) {
+    const bar = $('tabbar');
+    const l = curTab.offsetLeft - 8, r = curTab.offsetLeft + curTab.offsetWidth + 8 - bar.clientWidth;
+    if (bar.scrollLeft > l) bar.scrollLeft = l; else if (bar.scrollLeft < r) bar.scrollLeft = r;
+  }
 
   const el = locked ? renderLock()
     : screen === 'summary' ? renderSummary()
