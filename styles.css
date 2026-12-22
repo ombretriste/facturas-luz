@@ -2482,3 +2482,16 @@ body { overflow-x: clip; }
 /* Botón Cerrar del resumen emergente: alto, como el de Up to 40 % */
 .sum-pop .done-btn { padding: 14px 22px; border-radius: 999px; font-size: calc(17px * var(--fs)); font-weight: 600; }
 .sum-pop.tighter .done-btn { padding-top: 11px; padding-bottom: 11px; }
+
+/* ---------- Menú ⋯ por bloques (0.10.0, como UnderCTRL 2.14.0) ---------- */
+.menu { overflow-y: auto; overscroll-behavior: contain; }
+.menu-group > span { flex: 1; text-align: left; }
+.menu-chev { display: grid; margin-left: 10px; transition: transform .22s; }
+.menu-item .menu-chev svg { color: var(--muted); }
+.menu-group[aria-expanded="true"] .menu-chev { transform: rotate(90deg); }
+.menu-group[aria-expanded="true"] > span { font-weight: 600; }
+.menu-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility .22s; }
+.menu-sub > div { min-height: 0; overflow: hidden; }
+.menu-group[aria-expanded="true"] + .menu-sub { grid-template-rows: 1fr; visibility: visible; }
+.menu-sub .menu-item { padding: 10px 12px 10px 44px; font-size: calc(15px * var(--fs)); text-align: left; }
+@media (prefers-reduced-motion: reduce) { .menu-sub, .menu-chev { transition: none; } }

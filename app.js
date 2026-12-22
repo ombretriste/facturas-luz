@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.10.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -27,6 +27,7 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 const ICONS = {
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/>',
   summary: '<path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
@@ -1015,14 +1016,14 @@ function swapView(el, dir) {
 const HELP = [
   { icon: 'lock', title: 'Primeros pasos', items: [
     '<b>Instálala en el móvil</b> para abrirla como una app más: en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú de los tres puntos › <b>Instalar aplicación</b>. En el ordenador funciona en el navegador.',
-    'Al abrirla se entra con <b>Face ID</b> (o Touch ID, huella o Windows Hello), con un <b>código</b> o sin protección, según lo elegido en <b>⋯ › Nivel de seguridad</b>.',
+    'Al abrirla se entra con <b>Face ID</b> (o Touch ID, huella o Windows Hello), con un <b>código</b> o sin protección, según lo elegido en <b>⋯ › Ajustes › Nivel de seguridad</b>.',
     'Las facturas y sus PDF se guardan <b>en el dispositivo</b>. Para tenerlos en varios (móvil, iPad, ordenador) activa la sincronización en la nube.',
     'La flecha de arriba a la izquierda, o <b>deslizar desde el borde izquierdo</b>, vuelve atrás. La flecha curva <b>deshace</b> el último cambio.',
     'El <b>selector de año</b> cambia el año de todas las pantallas; se desliza para ver los anteriores.',
   ] },
   { icon: 'users', title: 'Viviendas', items: [
     'Cada <b>vivienda</b> (o suministro) tiene sus facturas. «Total» suma todas.',
-    'Se añaden, renombran y eliminan en <b>⋯ › Administrar viviendas</b>. Con dos o más aparece abajo la barra para cambiar de una a otra.',
+    'Se añaden, renombran y eliminan en <b>⋯ › Ajustes › Administrar viviendas</b>. Con dos o más aparece abajo la barra para cambiar de una a otra.',
     'Al subir una factura con el mismo <b>CUPS</b> (el código del punto de suministro) que otra ya guardada, va sola a su vivienda.',
   ] },
   { icon: 'upload', title: 'Subir facturas', items: [
@@ -1053,12 +1054,12 @@ const HELP = [
     'El visor se amplía con <b>dos dedos</b>, con <b>doble toque</b> o con los botones − / +.',
   ] },
   { icon: 'cloud', title: 'Nube y copias', items: [
-    '<b>⋯ › Sincronización en la nube</b>: con un usuario y una contraseña, tus datos y los PDF se guardan cifrados y se mantienen iguales en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
-    '<b>⋯ › Importar/exportar copia</b>: guarda todos los datos, documentos incluidos, en un archivo.',
-    '<b>⋯ › Opciones de visualización</b>: modo oscuro, claro o automático y el fondo.',
+    '<b>⋯ › Nube y copias › Sincronización en la nube</b>: con un usuario y una contraseña, tus datos y los PDF se guardan cifrados y se mantienen iguales en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
+    '<b>⋯ › Nube y copias › Importar/exportar copia</b>: guarda todos los datos, documentos incluidos, en un archivo.',
+    '<b>⋯ › Ajustes › Opciones de visualización</b>: modo oscuro, claro o automático y el fondo.',
   ] },
   { icon: 'shield', title: 'Seguridad y privacidad', items: [
-    'En <b>⋯ › Nivel de seguridad</b> se elige, en cada dispositivo, entrar con Face ID (o la biometría que tenga), con un código o sin protección.',
+    'En <b>⋯ › Ajustes › Nivel de seguridad</b> se elige, en cada dispositivo, entrar con Face ID (o la biometría que tenga), con un código o sin protección.',
     'Los PDF se leen <b>en el propio dispositivo</b>: no se envían a ningún servidor. Con la nube, los datos se cifran antes de subirse.',
   ] },
 ];
@@ -1085,16 +1086,24 @@ function renderHelp() {
 }
 
 // ---------- Menú ⋯ ----------
+// Por temas: cada bloque (con `items`) despliega sus opciones debajo; solo hay uno abierto a la vez.
+// Documentos y Bloquear van sueltos, a un toque.
 const MENU = [
   { label: 'Documentos', icon: 'documents', run: () => go('documents', screen === 'documents' ? null : 'forward') },
-  { label: 'Administrar viviendas', icon: 'users', run: () => openProfilesSheet() },
-  { label: 'Opciones de visualización', icon: 'palette', run: () => openDisplaySheet() },
-  { label: 'Sincronización en la nube', icon: 'cloud', run: () => openSyncSheet() },
-  { label: 'Importar/exportar copia', icon: 'swap', run: () => openBackupSheet() },
-  { label: 'Nivel de seguridad', icon: 'shield', run: () => openSecuritySheet() },
+  { label: 'Ajustes', icon: 'gear', items: [
+    { label: 'Administrar viviendas', run: () => openProfilesSheet() },
+    { label: 'Opciones de visualización', run: () => openDisplaySheet() },
+    { label: 'Nivel de seguridad', run: () => openSecuritySheet() },
+  ] },
+  { label: 'Nube y copias', icon: 'cloud', items: [
+    { label: 'Sincronización en la nube', run: () => openSyncSheet() },
+    { label: 'Importar/exportar copia', run: () => openBackupSheet() },
+  ] },
+  { label: 'Ayuda', icon: 'help', items: [
+    { label: 'Instrucciones de uso', run: () => go('help', screen === 'help' ? null : 'forward') },
+    { label: 'Información', run: () => openInfoSheet() },
+  ] },
   { label: 'Bloquear', icon: 'lock', run: () => lockApp() },
-  { label: 'Instrucciones de uso', icon: 'help', run: () => go('help', screen === 'help' ? null : 'forward') },
-  { label: 'Información', icon: 'info', run: () => openInfoSheet() },
 ];
 
 // ---------- Logo ----------
@@ -1130,19 +1139,37 @@ function logoSVG(size = 132) {
 // Icono de la app en la barra de arriba (junto al nombre)
 document.querySelectorAll('[data-logo]').forEach((el) => { el.innerHTML = logoSVG(Number(el.dataset.logo)); });
 
+// Menú desplegable junto a `anchor`; los bloques (con `items`) se abren y cierran tocándolos
 function openPopover(anchor, items) {
   const menu = $('menu');
-  menu.innerHTML = items.map((m, i) =>
+  menu.innerHTML = items.map((m, i) => m.items ? `
+    <button class="menu-item menu-group" role="menuitem" aria-expanded="false" data-g="${i}">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('chevron', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>` :
     `<button class="menu-item ${m.danger ? 'danger' : ''}" role="menuitem" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  const groups = [...menu.querySelectorAll('.menu-group')];
+  groups.forEach((g) => g.addEventListener('click', () => {
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    groups.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
+    const m = items[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    trackLabel(items[b.dataset.i].label);
-    items[b.dataset.i].run();
+    trackLabel(it.label);
+    it.run();
   }));
   const r = anchor.getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
   menu.hidden = false;
+  menu.scrollTop = 0;
 }
 function openMenu() {
   openPopover($('menu-btn'), MENU);
