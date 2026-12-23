@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -158,6 +158,7 @@ const files = {
   put: (id, blob) => files.tx('readwrite', (s) => s.put(blob, id)),
   get: (id) => files.tx('readonly', (s) => s.get(id)),
   del: (id) => files.tx('readwrite', (s) => s.delete(id)),
+  keys: () => files.tx('readonly', (s) => s.getAllKeys()), // solo los nombres, sin cargar los PDF
   clear: () => files.tx('readwrite', (s) => s.clear()),
 };
 
@@ -194,15 +195,29 @@ async function loadPdfJs() {
   return window.pdfjsLib;
 }
 
+// Texto con posiciones de cada página (las 8 primeras). El PDF se cierra siempre al terminar: cada documento
+// abierto deja un proceso de pdf.js en memoria y, con muchos, el iPhone cierra la app.
+let pdfWorker = null;
+async function readPdfPages(file) {
+  const lib = await loadPdfJs();
+  pdfWorker ??= new lib.PDFWorker(); // el mismo proceso para todos
+  const task = lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false, worker: pdfWorker });
+  try {
+    const pdf = await task.promise;
+    const pages = [];
+    for (let n = 1; n <= Math.min(pdf.numPages, 8); n++) pages.push((await (await pdf.getPage(n)).getTextContent()).items);
+    return pages;
+  } finally {
+    await task.destroy().catch(() => {});
+  }
+}
+
 // Texto del PDF en líneas: los trozos con la misma altura (± 2,5 pt) se unen de izquierda a derecha.
 async function pdfLines(file) {
-  const lib = await loadPdfJs();
-  const pdf = await lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const lines = [];
   // Algunas facturas traen el € de Windows-1252 (0x80): se cambia por €
-  for (let n = 1; n <= Math.min(pdf.numPages, 8); n++) {
-    const page = await pdf.getPage(n);
-    const items = (await page.getTextContent()).items.filter((it) => it.str.trim())
+  for (const raw of await readPdfPages(file)) {
+    const items = raw.filter((it) => it.str.trim())
       .map((it) => ({ s: it.str.replace(/\u0080/g, '€').replace(/\s+/g, ' ').trim(), x: it.transform[4], y: it.transform[5], w: it.width, h: Math.abs(it.transform[0]) || 8, sp: /\s$/.test(it.str), ps: /^\s/.test(it.str) }));
     items.sort((a, b) => b.y - a.y || a.x - b.x);
     const rows = [];
@@ -1520,7 +1535,7 @@ function bindFolds(el) {
 }
 
 // ---------- Visor del documento ----------
-let viewerUrl = null;
+let viewerUrl = null, viewerTask = null;
 // ref: { id, name, type } del archivo; title: lo que se ve arriba del visor.
 async function openFile(ref, title) {
   let blob = null;
@@ -1609,7 +1624,10 @@ function setupDocZoom(v, box, inner, onSettle) {
 async function renderPdfPages(blob, box, inner) {
   try {
     const lib = await loadPdfJs();
-    const pdf = await lib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
+    const task = lib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false });
+    if (!box.isConnected) return void task.destroy();
+    viewerTask = task; // se cierra con el visor
+    const pdf = await task.promise;
     inner.replaceChildren();
     const ratio = Math.min(window.devicePixelRatio || 1, 3);
     const pages = [];
@@ -1653,6 +1671,8 @@ function closeViewer() {
   document.querySelector('.doc-viewer')?.remove();
   if (viewerUrl) URL.revokeObjectURL(viewerUrl);
   viewerUrl = null;
+  viewerTask?.destroy().catch(() => {});
+  viewerTask = null;
 }
 
 // ---------- Selector de año ----------
@@ -2910,8 +2930,10 @@ async function syncFiles() {
   const refs = fileRefs();
   if (!refs.length) return;
   const remote = new Set((await syncCall('file-list')).ids);
+  const here = new Set(await files.keys());
   for (const f of refs) {
-    const local = await files.get(f.id).catch(() => null);
+    if (here.has(f.id) === remote.has(f.id)) continue; // en los dos sitios (o en ninguno)
+    const local = here.has(f.id) ? await files.get(f.id).catch(() => null) : null;
     if (local && !remote.has(f.id)) {
       await syncCall('file-put', { id: f.id, blob: await encryptBytes(await local.arrayBuffer()) });
     } else if (!local && remote.has(f.id)) {
@@ -3055,6 +3077,8 @@ const deviceId = () => {
   return pushState.device;
 };
 let inboxBusy = false;
+const INBOX_BATCH = 5; // facturas que se guardan en la nube y se quitan de la bandeja de cada vez
+const INBOX_TRY_KEY = 'watt:inbox-try'; // la que se está leyendo (si la app se cierra, queda aquí)
 const inboxLater = new Set(); // facturas que se dejaron sin revisar: se vuelven a ofrecer al abrir la app otra vez
 const countBills = () => data.profiles.reduce((a, p) => a + p.bills.length + p.phones.length, 0);
 
@@ -3066,23 +3090,50 @@ async function checkInbox() {
   const done = [], review = [];
   let taken = false;
   try {
-    const device = deviceId();
-    const items = (await syncCall('inbox-take', { device })).items.filter((x) => !inboxLater.has(x.id));
+    const take = async () => (await syncCall('inbox-take', { device: deviceId() })).items.filter((x) => !inboxLater.has(x.id));
+    const items = await take();
     taken = items.length > 0;
-    const finished = [];
-    for (const it of items) {
-      const { blob } = await syncCall('inbox-get', { id: it.id });
+    // Si la app se cerró leyendo una factura, esa va la última: que no impida guardar las demás
+    const stuck = load(INBOX_TRY_KEY, null);
+    if (stuck) items.sort((a, b) => (a.id === stuck) - (b.id === stuck));
+    const bad = [];
+    let finished = [];
+    // Primero la nube y después se vacía la bandeja: si algo falla, la factura sigue ahí
+    const settle = async () => {
+      if (sync !== account || !finished.length || !(await flushSync())) return;
+      for (const id of finished) await syncCall('inbox-done', { id });
+      finished = [];
+    };
+    for (const [n, it] of items.entries()) {
+      // De pocas en pocas: si la app se cierra a medias, sigue donde estaba. Y se renueva el turno (2 min)
+      if (n && n % INBOX_BATCH === 0) {
+        await settle();
+        if (sync !== account || finished.length || !(await take()).length) break;
+      }
+      if (document.hidden || !unlocked) break; // el resto, al volver a la app
+      if (items.length > 1) showToast(`Leyendo facturas nuevas: ${n + 1} de ${items.length}…`);
+      const got = await syncCall('inbox-get', { id: it.id }).catch((err) => { if (err.status === 404) return null; throw err; });
+      if (!got) { finished.push(it.id); continue; }
       const name = new TextDecoder().decode(await decryptBytes(it.name));
-      const f = new File([await decryptBytes(blob)], name, { type: 'application/pdf' });
+      const f = new File([await decryptBytes(got.blob)], name, { type: 'application/pdf' });
       if (sync !== account) return;
+      save(INBOX_TRY_KEY, it.id);
       const r = await storeBill(f, null);
+      save(INBOX_TRY_KEY, null);
       if (r.status === 'review') { review.push({ ...r, id: it.id, file: f }); continue; }
-      if (r.status === 'done') done.push(r);
-      if (r.status === 'bad') showToast(`«${name}» no parece una factura de luz ni de teléfono: no se ha guardado.`, { warn: true });
+      if (r.status === 'done') {
+        done.push(r);
+        // Lo que llega solo no se deshace (la bandeja ya se habrá vaciado): si sobra, se borra a mano
+        undoStack.length = 0;
+        updateUndoBtn();
+      }
+      if (r.status === 'bad') bad.push(name);
       finished.push(it.id);
     }
-    // Primero la nube y después se vacía la bandeja: si algo falla, la factura sigue ahí
-    if (!done.length || await flushSync()) for (const id of finished) await syncCall('inbox-done', { id });
+    await settle();
+    if (sync !== account) return;
+    if (bad.length) showToast(bad.length === 1 ? `«${bad[0]}» no parece una factura de luz ni de teléfono: no se ha guardado.` : `${bad.length} documentos no parecen facturas: no se han guardado.`, { warn: true });
+    else if (items.length > 1 && !done.length) showToast('No había nada nuevo que guardar.');
     if (done.length) {
       done.forEach((x) => openYears.add(String(itemYear(x))));
       selYear = Math.max(...done.map(itemYear));
@@ -3091,6 +3142,7 @@ async function checkInbox() {
         { action: { label: 'Ver', run: () => openItems(done) } });
     }
     for (const [i, item] of review.entries()) {
+      if (document.hidden || !unlocked) break;
       const before = countBills();
       await new Promise((resolve) => reviewSheet(item, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
       if (sync !== account) return;
