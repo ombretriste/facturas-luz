@@ -1,4 +1,4 @@
-// Avisos push de WattCTRL (lo usa api/sync.js; el «_» hace que Vercel no lo publique como función).
+// Avisos push de BillCTRL (lo usa api/sync.js; el «_» hace que Vercel no lo publique como función).
 //
 // El push va VACÍO: el servidor no sabe nada de la factura y es el service worker del móvil quien
 // escribe el aviso. Solo hace falta la firma VAPID (RFC 8292, ES256), hecha con WebCrypto. Las claves

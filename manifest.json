@@ -1,6 +1,6 @@
 {
-  "name": "WattCTRL",
-  "short_name": "WattCTRL",
+  "name": "BillCTRL",
+  "short_name": "BillCTRL",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0f0d05",
@@ -38,5 +38,5 @@
   "orientation": "any",
   "id": "./",
   "scope": "./",
-  "description": "Tus facturas de la luz: consumo, precio y ofertas."
+  "description": "Tus facturas de la luz, el teléfono e internet: qué pagas, cómo cambia y si hay ofertas mejores."
 }

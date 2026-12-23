@@ -1,6 +1,6 @@
 // Cache simple para que la app abra sin conexión.
-const CACHE = 'watt-v15';
-const ASSETS = ['./', 'index.html', 'boot.js', 'styles.css', 'app.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'watt-v16';
+const ASSETS = ['./', 'index.html', 'boot.js', 'styles.css', 'phone.js', 'app.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -33,8 +33,8 @@ self.addEventListener('fetch', (e) => {
 // ---------- Avisos ----------
 // El push llega vacío (el servidor no conoce la factura): el texto se pone aquí.
 self.addEventListener('push', (e) => {
-  e.waitUntil(self.registration.showNotification('Nueva factura de la luz', {
-    body: 'Ábrela en WattCTRL: se lee y se guarda sola.',
+  e.waitUntil(self.registration.showNotification('Nueva factura', {
+    body: 'Ábrela en BillCTRL: se lee y se guarda sola.',
     icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'watt-inbox', renotify: true,
   }));
 });

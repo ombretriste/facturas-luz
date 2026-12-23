@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '1.0.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -18,6 +18,7 @@ const PIN_KEY = 'watt:pin';
 const SECURITY_KEY = 'watt:security';
 const INSTALL_HINT_KEY = 'watt:installHint';
 const DISPLAY_KEY = 'watt:display';
+const ENV_KEY = 'watt:env'; // entorno: 'energy' (luz) o 'phone' (telefonía)
 // Tras desbloquear, volver a la app antes de este tiempo no pide Face ID otra vez.
 const RELOCK_AFTER_MS = 2 * 60 * 1000;
 const MASK = '••••••';
@@ -27,6 +28,10 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 const ICONS = {
+  wifi: '<path d="M2.5 9.5a14 14 0 0 1 19 0M5.8 13a9.2 9.2 0 0 1 12.4 0M9 16.4a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".9" fill="currentColor"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7"/>',
+  home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/>',
@@ -61,6 +66,7 @@ const ICONS = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
 };
+Object.assign(ICONS, { tbills: ICONS.payslips, tfee: ICONS.evolution, textra: ICONS.alert, tplan: ICONS.wifi, tcompare: ICONS.compare });
 const icon = (name, size = 22) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -71,13 +77,21 @@ const SCREENS = [
   { key: 'price',   label: 'Precio',   color: '#eab308' },
   { key: 'compare', label: 'Comparar', color: '#a3e635' },
 ];
+// Lo mismo en el entorno Telefonía (phone.js)
+const PHONE_SCREENS = [
+  { key: 'tbills',   label: 'Facturas',    color: '#3b82f6' },
+  { key: 'tfee',     label: 'Evolución',   color: '#6366f1' },
+  { key: 'textra',   label: 'Extras',      color: '#f97316' },
+  { key: 'tplan',    label: 'Mi contrato', color: '#14b8a6' },
+  { key: 'tcompare', label: 'Comparar',    color: '#a855f7' },
+];
 // Pantallas que se abren desde el menú ⋯ (no salen en el Resumen ni en la barra inferior).
 const MENU_SCREENS = [
   { key: 'documents', label: 'Documentos', color: '#facc15' },
   { key: 'help', label: 'Instrucciones', color: '#facc15' },
 ];
 const SUB_SCREENS = [];
-const screenByKey = Object.fromEntries([...SCREENS, ...MENU_SCREENS, ...SUB_SCREENS].map((s) => [s.key, s]));
+const screenByKey = Object.fromEntries([...SCREENS, ...PHONE_SCREENS, ...MENU_SCREENS, ...SUB_SCREENS].map((s) => [s.key, s]));
 
 // ---------- Utilidades ----------
 const $ = (id) => document.getElementById(id);
@@ -263,6 +277,11 @@ const COMPANIES = [
 ];
 
 // Devuelve los datos de la factura o null si el PDF no parece una factura de electricidad.
+// Cualquier factura: { kind: 'energy' | 'phone', r } (r: null si no se reconoce)
+async function readAnyPdf(file) {
+  const lines = await pdfLines(file);
+  return isPhoneBill(lines) ? { kind: 'phone', r: parsePhoneLines(lines) } : { kind: 'energy', r: parseBillLines(lines) };
+}
 async function readBillPdf(file) {
   return parseBillLines(await pdfLines(file));
 }
@@ -523,6 +542,8 @@ function normData(d) {
       color: safeColor(p.color) || PROFILE_COLORS[i % PROFILE_COLORS.length],
       bills: (p.bills || []).map(normBill),
       offers: (p.offers || []).map(normOffer),
+      phones: (p.phones || []).map(normPhone),           // telefonía (phone.js)
+      phoneOffers: (p.phoneOffers || []).map(normPhOffer),
     })),
   };
 }
@@ -533,6 +554,72 @@ let screen = 'lock';
 let navDir = null;
 let navScrollY = 0;
 let selYear = new Date().getFullYear();
+// ---------- Entornos ----------
+let env = load(ENV_KEY, 'energy') === 'phone' ? 'phone' : 'energy';
+const isPhone = () => env === 'phone';
+const envScreens = () => (isPhone() ? PHONE_SCREENS : SCREENS);
+document.documentElement.dataset.env = env;
+// Cambia de entorno sin pintar (lo usan las facturas recién guardadas)
+function useEnv(next) {
+  if (next === env) return;
+  env = next;
+  save(ENV_KEY, env);
+  document.documentElement.dataset.env = env;
+  buildTabbar();
+}
+// Cambia de entorno en el Resumen, con la animación del lado que toque
+function switchEnv(next) {
+  if (next === env || screen !== 'summary') return;
+  useEnv(next);
+  track(`/entorno/${next === 'phone' ? 'telefonia' : 'energia'}`);
+  session.mark();
+  closeMenu();
+  navScrollY = window.scrollY;
+  navDir = next === 'phone' ? 'forward' : 'back';
+  window.scrollTo(0, 0);
+  render();
+}
+const envBar = () => `<div class="env-bar" role="group" aria-label="Entorno">${[['energy', 'Energía', 'bolt'], ['phone', 'Telefonía', 'wifi']].map(([k, l, i]) =>
+  `<button type="button" data-env-to="${k}" class="${env === k ? 'on' : ''}" aria-pressed="${env === k}">${icon(i, 17)}<span>${l}</span><i></i></button>`).join('')}</div>`;
+const bindEnvBar = (el) => el.querySelectorAll('[data-env-to]').forEach((b) => b.addEventListener('click', () => switchEnv(b.dataset.envTo)));
+// Deslizar el Resumen a los lados cambia de entorno (como las cuadrillas de BingAPP). No se activa en los
+// bordes (gestos del sistema) ni sobre lo que ya se desliza.
+(function swipeEnv() {
+  const host = $('view');
+  let x0 = 0, y0 = 0, dx = 0, tracking = false, horizontal = null, swipedAt = 0;
+  const reset = () => { host.style.transition = ''; host.style.transform = ''; host.style.opacity = ''; };
+  host.addEventListener('touchstart', (e) => {
+    tracking = false;
+    if (screen !== 'summary' || document.querySelector('.sheet-backdrop') || e.touches.length !== 1) return;
+    if (e.target.closest('input, textarea, select, .pc-scroll, .year-seg.scrolls')) return;
+    const t = e.touches[0];
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return;
+    x0 = t.clientX; y0 = t.clientY; dx = 0; horizontal = null; tracking = true;
+  }, { passive: true });
+  host.addEventListener('touchmove', (e) => {
+    if (!tracking) return;
+    const t = e.touches[0], dy = t.clientY - y0;
+    dx = t.clientX - x0;
+    if (horizontal === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) horizontal = Math.abs(dx) > Math.abs(dy) * 1.4;
+    if (!horizontal) return;
+    const free = isPhone() ? dx > 0 : dx < 0; // hacia el lado donde no hay nada, casi no se mueve
+    host.style.transition = 'none';
+    host.style.transform = `translateX(${dx * (free ? 0.85 : 0.18)}px)`;
+    if (free) host.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600));
+  }, { passive: true });
+  const end = (e) => {
+    if (!tracking) return;
+    tracking = false;
+    reset();
+    if (!horizontal) return;
+    swipedAt = Date.now();
+    if (e.type !== 'touchcancel' && Math.abs(dx) >= 70) switchEnv(dx < 0 ? 'phone' : 'energy');
+  };
+  host.addEventListener('touchend', end);
+  host.addEventListener('touchcancel', end);
+  // Al soltar, que no se pulse la tarjeta que había debajo
+  host.addEventListener('click', (e) => { if (Date.now() - swipedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 const openYears = new Set([String(new Date().getFullYear())]);
 
 // ---------- Deshacer ----------
@@ -549,12 +636,17 @@ function trackUndo() {
 function updateUndoBtn() {
   $('undo-btn').classList.toggle('dim', !undoStack.length);
 }
+// Si la factura abierta ya no existe, se vuelve a su lista
+function fixDetail() {
+  if (screen.startsWith('bill:') && !findBill(screen.slice(5))) screen = 'bills';
+  if (screen.startsWith('tbill:') && !findPhone(screen.slice(6))) screen = 'tbills';
+}
 function undo() {
   if (!undoStack.length) return;
   data = normData(JSON.parse(undoStack.pop()));
   persist();
   updateUndoBtn();
-  if (screen.startsWith('bill:') && !findBill(screen.slice(5))) screen = 'bills';
+  fixDetail();
   render();
   showToast('Cambio deshecho');
 }
@@ -634,6 +726,7 @@ function yearAgg(year, profiles = viewProfiles()) {
 }
 const billsOfYear = (year, profiles) => allBills(profiles).filter((b) => billYear(b) === year);
 function yearsWithData(profiles = viewProfiles()) {
+  if (isPhone()) return [...new Set([...phYears(profiles), new Date().getFullYear()])].sort((a, b) => b - a);
   const ys = new Set([...monthMap(allBills(profiles)).keys()].map((ym) => Number(ym.slice(0, 4))));
   ys.add(new Date().getFullYear());
   return [...ys].sort((a, b) => b - a);
@@ -685,8 +778,8 @@ async function registerFaceId() {
   const cred = await navigator.credentials.create({
     publicKey: {
       challenge: randomBytes(32),
-      rp: { name: 'WattCTRL' },
-      user: { id: randomBytes(16), name: 'omt-watt', displayName: 'WattCTRL' },
+      rp: { name: 'BillCTRL' },
+      user: { id: randomBytes(16), name: 'omt-watt', displayName: 'BillCTRL' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
       timeout: 60000,
@@ -882,7 +975,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Navegación ----------
 function buildTabbar() {
-  const tabs = [{ key: 'summary', label: 'Resumen' }, ...SCREENS];
+  const tabs = [{ key: 'summary', label: 'Resumen' }, ...envScreens()];
   $('tabbar').innerHTML = tabs.map((t) =>
     `<button class="tab" data-tab="${t.key}">${icon(t.key, 24)}<span>${t.label}</span></button>`).join('');
   $('tabbar').querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
@@ -891,8 +984,8 @@ function buildTabbar() {
 // Nivel de cada pantalla: Resumen 0, pantallas 1, factura 2. Cada nivel por encima del Resumen tiene
 // su entrada en el historial: el gesto de volver del móvil (deslizar desde el borde izquierdo) o el
 // botón atrás del navegador sube un nivel, como en PayCTRL.
-const navLevel = (s) => (s === 'summary' || s === 'lock' ? 0 : s.startsWith('bill:') || screenByKey[s]?.parent ? 2 : 1);
-const navParent = (s) => (s.startsWith('bill:') ? 'bills' : screenByKey[s]?.parent ?? 'summary');
+const navLevel = (s) => (s === 'summary' || s === 'lock' ? 0 : /^t?bill:/.test(s) || screenByKey[s]?.parent ? 2 : 1);
+const navParent = (s) => (s.startsWith('bill:') ? 'bills' : s.startsWith('tbill:') ? 'tbills' : screenByKey[s]?.parent ?? 'summary');
 let ignorePop = false;
 function syncHistory(next) {
   const d = navLevel(next) - navLevel(screen);
@@ -936,7 +1029,7 @@ function switchView(id) {
   save(LAST_VIEW_KEY, id);
   session.mark();
   closeMenu();
-  if (screen.startsWith('bill:')) screen = 'bills';
+  if (/^t?bill:/.test(screen)) screen = navParent(screen);
   render();
 }
 
@@ -949,11 +1042,12 @@ function render() {
   if (!$('profilebar').hidden) buildProfileBar();
   $('back-btn').hidden = screen === 'summary';
   const bill = screen.startsWith('bill:') ? findBill(screen.slice(5)) : null;
-  if (screen.startsWith('bill:') && !bill) screen = 'bills';
+  const tel = screen.startsWith('tbill:') ? findPhone(screen.slice(6)) : null;
+  fixDetail();
   // Arriba va el nombre de la app (como MarketCTRL, SheetCTRL…); el de la pantalla es el título grande
   // al principio de la página
-  const pageTitle = locked ? '' : screen === 'summary' ? 'Resumen' : bill ? 'Factura' : screenByKey[screen].label;
-  const tabKey = bill ? 'bills' : screenByKey[screen]?.parent ?? screen;
+  const pageTitle = locked ? '' : screen === 'summary' ? 'Resumen' : bill || tel ? 'Factura' : screenByKey[screen].label;
+  const tabKey = bill ? 'bills' : tel ? 'tbills' : screenByKey[screen]?.parent ?? screen;
   $('tabbar').querySelectorAll('.tab').forEach((b) => b.toggleAttribute('aria-current', b.dataset.tab === tabKey));
   // Si las pestañas no caben (iPad pequeño), la elegida se desplaza a la vista
   const curTab = $('tabbar').querySelector('.tab[aria-current]');
@@ -964,7 +1058,13 @@ function render() {
   }
 
   const el = locked ? renderLock()
-    : screen === 'summary' ? renderSummary()
+    : screen === 'summary' ? (isPhone() ? renderPhoneSummary() : renderSummary())
+    : tel ? renderPhBill(tel.b, tel.p)
+    : screen === 'tbills' ? renderPhBills()
+    : screen === 'tfee' ? renderPhFee()
+    : screen === 'textra' ? renderPhExtras()
+    : screen === 'tplan' ? renderPhPlan()
+    : screen === 'tcompare' ? renderPhCompare()
     : bill ? renderBill(bill.b, bill.p)
     : screen === 'bills' ? renderBills()
     : screen === 'usage' ? renderUsage()
@@ -1021,10 +1121,15 @@ const HELP = [
     'La flecha de arriba a la izquierda, o <b>deslizar desde el borde izquierdo</b>, vuelve atrás. La flecha curva <b>deshace</b> el último cambio.',
     'El <b>selector de año</b> cambia el año de todas las pantallas; se desliza para ver los anteriores.',
   ] },
+  { icon: 'swap', title: 'Energía y Telefonía', items: [
+    'La app tiene dos entornos: <b>Energía</b> (luz) y <b>Telefonía</b> (internet, móviles y televisión). En el Resumen se cambia <b>deslizando la pantalla a los lados</b> o tocando su nombre arriba. Cada uno tiene su color y sus pantallas.',
+    '<b>Toda la casa</b> suma lo que cuestan los dos al mes, cuando hay facturas de ambos en ese año.',
+    'Al subir facturas da igual en cuál estés: la app reconoce de qué es cada PDF y lo guarda en su sitio.',
+  ] },
   { icon: 'users', title: 'Viviendas', items: [
     'Cada <b>vivienda</b> (o suministro) tiene sus facturas. «Total» suma todas.',
     'Se añaden, renombran y eliminan en <b>⋯ › Ajustes › Administrar viviendas</b>. Con dos o más aparece abajo la barra para cambiar de una a otra.',
-    'Al subir una factura con el mismo <b>CUPS</b> (el código del punto de suministro) que otra ya guardada, va sola a su vivienda.',
+    'Al subir una factura de luz con el mismo <b>CUPS</b> (el código del punto de suministro) que otra ya guardada, va sola a su vivienda.',
   ] },
   { icon: 'upload', title: 'Subir facturas', items: [
     'En <b>Facturas › Subir facturas</b> (o el botón del Resumen) se eligen uno o varios PDF y se leen solos: periodo, días, comercializadora, peaje, potencia contratada, CUPS, consumo por periodos (punta, llano y valle) e importes de potencia, energía, descuentos, impuesto eléctrico, alquiler del contador, IVA y total.',
@@ -1033,7 +1138,7 @@ const HELP = [
     'Con <b>Revisar una carpeta</b> se elige una carpeta entera (en el iPhone, desde Archivos) y entran solo las facturas que falten.',
     'Las <b>fotos</b> no se leen: la factura se mete a mano y la imagen queda adjunta. Si subes una factura que ya tienes (mismo periodo o mismo número), no se duplica.',
   ] },
-  { icon: 'summary', title: 'Resumen', items: [
+  { icon: 'summary', title: 'Resumen de Energía', items: [
     'El <b>gasto en luz</b> del año y cuatro cuadros: consumo, precio medio por kWh (todo incluido), gasto al día y consumo al día. Debajo, a qué se va el dinero: energía, potencia, impuestos y otros.',
     'Las facturas que abarcan dos meses (o dos años) se reparten entre ellos en proporción a sus días.',
   ] },
@@ -1049,6 +1154,12 @@ const HELP = [
     'Escribe los precios de otra oferta (energía por periodo en €/kWh, potencia en €/kW·día y, si la tiene, una cuota fija al mes) y la app calcula <b>cuánto habrías pagado</b> con ella en tus facturas de los últimos 12 meses, con tus consumos y potencias reales.',
     'Usa los mismos impuestos que llevaba cada factura (el IVA y el impuesto eléctrico cambiaron entre 2021 y 2024) y su alquiler del contador, para que la comparación sea justa.',
     'Las ofertas se guardan y se ordenan de la más barata a la más cara. Toca una para editarla.',
+  ] },
+  { icon: 'wifi', title: 'Telefonía', items: [
+    'Las facturas de <b>Movistar</b> se leen enteras: cuota, televisión, dispositivos, descuentos, extras por línea, servicios contratados y fechas de los dispositivos. De otras compañías se leen el total y las fechas, y se revisan antes de guardar.',
+    'La <b>cuota</b> es el total sin los <b>extras</b> (llamadas, datos o mensajes que se cobran aparte). Cada factura cuenta en el mes en que se emite.',
+    '<b>Evolución</b> muestra la factura mes a mes y los cambios de cuota con su motivo. <b>Extras</b>, qué línea gastó de más y en qué. <b>Mi contrato</b>, lo que incluye y hasta cuándo llegan los dispositivos.',
+    'En <b>Comparar</b> se escribe la cuota de otra oferta, con su promoción y su alta, y se ve la diferencia en el primer año.',
   ] },
   { icon: 'documents', title: 'Documentos', items: [
     'En <b>⋯ › Documentos</b> están todos los PDF de tus facturas.',
@@ -1110,13 +1221,14 @@ const MENU = [
 ];
 
 // ---------- Logo ----------
-// Logo de WattCTRL (by OmT Finance): un rayo blanco sobre un cuadrado redondeado con degradado ámbar y amarillo. En la entrada el cuadrado aparece, el rayo se dibuja y un brillo lo recorre (clases lg-*, animadas solo dentro de .lockscreen).
+// Logo de BillCTRL (by OmT Finance): un recibo blanco con un rayo sobre un cuadrado redondeado con degradado ámbar, coral e índigo (energía y
+// telefonía). En la entrada el cuadrado aparece, el recibo se dibuja y un brillo lo recorre (clases lg-*, animadas solo dentro de .lockscreen).
 function logoSVG(size = 132) {
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
         <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#d97706"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#eab308"/>
+          <stop offset="0" stop-color="#f59e0b"/><stop offset=".48" stop-color="#ef5b6b"/><stop offset="1" stop-color="#4f46e5"/>
         </linearGradient>
         <linearGradient id="lg-gloss" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
@@ -1131,11 +1243,8 @@ function logoSVG(size = 132) {
         <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-gloss)"/>
       </g>
       <g clip-path="url(#lg-clip)"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#lg-sh)"/></g>
-      <path class="lg-doc" pathLength="1" d="M68 18 L38 66 H58 L52 102 L84 52 H63 Z" stroke="#fff" stroke-width="7.5"/>
-      <path class="lg-fold" pathLength="1" d="M90 26 L96 20" stroke="#fff" stroke-width="7.5"/>
-      <path class="lg-rows" pathLength="1" d="M30 40 L24 34" stroke="#fff" stroke-width="7.5"/>
-      <circle class="lg-dot lg-dot1" cx="92" cy="40" r="3.4" fill="#fff" stroke="none"/>
-      <circle class="lg-dot lg-dot2" cx="28" cy="84" r="3.4" fill="#fff" stroke="none"/>
+      <path class="lg-doc" pathLength="1" d="M33 23 H87 V97 L78 89 L69 97 L60 89 L51 97 L42 89 L33 97 Z" stroke="#fff" stroke-width="7"/>
+      <path class="lg-fold" pathLength="1" d="M64 35 L48 58 H59 L56 77 L72 54 H61 Z" fill="#fff" stroke="#fff" stroke-width="3"/>
     </svg>`;
 }
 
@@ -1223,7 +1332,7 @@ function renderLock() {
   el.innerHTML = `
     <div class="ls-top">
       ${logoSVG()}
-      <div class="brand-mark"><span class="bm-omt">Watt<b>CTRL</b></span><span class="bm-by">by OmT Finance</span></div>
+      <div class="brand-mark"><span class="bm-omt">Bill<b>CTRL</b></span><span class="bm-by">by OmT Finance</span></div>
     </div>
     ${auto ? '' : `
     <div class="ls-bottom">
@@ -1270,12 +1379,12 @@ function maybeShowInstallHint() {
     ? [
         ['share', 'Pulsa el botón <b>Compartir</b> de Safari (abajo en el iPhone, arriba en el iPad).'],
         ['add', 'Desliza hacia abajo y elige <b>Añadir a pantalla de inicio</b>.'],
-        ['check', 'Pulsa <b>Añadir</b>. El icono de WattCTRL aparecerá junto a tus apps.'],
+        ['check', 'Pulsa <b>Añadir</b>. El icono de BillCTRL aparecerá junto a tus apps.'],
       ]
     : [
         ['more', 'Pulsa el menú <b>⋮</b> de Chrome, arriba a la derecha.'],
         ['add', 'Elige <b>Añadir a pantalla de inicio</b> o <b>Instalar aplicación</b>.'],
-        ['check', 'Confirma con <b>Instalar</b>. El icono de WattCTRL aparecerá junto a tus apps.'],
+        ['check', 'Confirma con <b>Instalar</b>. El icono de BillCTRL aparecerá junto a tus apps.'],
       ];
   closeSheet();
   const back = document.createElement('div');
@@ -1283,7 +1392,7 @@ function maybeShowInstallHint() {
   back.innerHTML = `
     <div class="sheet install-sheet" role="dialog" aria-modal="true" aria-labelledby="install-title">
       <span class="install-logo">${logoSVG(56)}</span>
-      <h2 class="sheet-title" id="install-title">Añade WattCTRL a tu pantalla de inicio</h2>
+      <h2 class="sheet-title" id="install-title">Añade BillCTRL a tu pantalla de inicio</h2>
       <p class="muted small">Así la abrirás como una app más, a pantalla completa y con un solo toque.</p>
       <ol class="install-steps">
         ${steps.map(([ic, text]) => `<li><span class="step-icon">${hintIcon(ic)}</span><span>${text}</span></li>`).join('')}
@@ -1633,6 +1742,7 @@ function renderSummary() {
   const p3 = (x) => (priv ? MASK : x.toLocaleString(LOCALE, { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
   const el = document.createElement('div');
   el.innerHTML = `
+    ${envBar()}
     <div class="summary-grid"><div class="sum-left">
     <button class="sum-card" type="button" aria-label="Ver el resumen de ${selYear}">
       <span class="sc-shine"></span>
@@ -1648,6 +1758,7 @@ function renderSummary() {
       <span class="sc-foot"><span>${months2(t)}</span><span class="sc-tap">Ver resumen ${icon('chevron', 14)}</span></span>
     </button>
     ${yearSelector()}
+    ${houseRow()}
     ${hasAny ? '' : `
     <section class="group demo-box">
       <div class="list demo-card">
@@ -1675,6 +1786,7 @@ function renderSummary() {
     </section>
     </div></div>`;
   bindYearSelector(el);
+  bindEnvBar(el);
   el.querySelector('.sum-card').addEventListener('click', () => { track('/resumen'); openSummaryPop(); });
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go, 'forward')));
   el.querySelector('.add-bill-btn')?.addEventListener('click', () => openBillSheet());
@@ -1725,8 +1837,10 @@ function openSummaryPop() {
     <button class="done-btn" type="button">Cerrar</button>
   </div>`;
   back.addEventListener('click', (e) => { if (e.target.closest('.done-btn')) closeSheet(); });
-  // Todo tiene que caber sin desplazarse: con letra grande o pantallas bajas se compacta
-  const pop = back.querySelector('.sum-pop');
+  fitPop(back.querySelector('.sum-pop'));
+}
+// Todo tiene que caber sin desplazarse: con letra grande o pantallas bajas se compacta
+function fitPop(pop) {
   if (pop.scrollHeight > pop.clientHeight + 1) pop.classList.add('tight');
   if (pop.scrollHeight > pop.clientHeight + 1) pop.classList.add('tighter');
 }
@@ -1891,21 +2005,22 @@ function renderBill(b, p) {
 const canPickFolder = 'webkitdirectory' in document.createElement('input');
 const fileRef = (id, f) => ({ id, name: f.name, type: f.type || 'application/pdf', size: f.size });
 const sameBill = (x, r) => (r.number && x.number === r.number) || (x.start === r.start && x.end === r.end && !!r.start);
-// Lee un PDF y, si cuadra, lo guarda en su vivienda. Devuelve { status, … }:
+// Lee un PDF y, si cuadra, lo guarda en su vivienda y en su entorno. Devuelve { status, kind, … }:
 // 'done' (guardada), 'skip' (ya estaba), 'review' (no cuadra o falta algo) o 'bad' (no es una factura legible).
 async function storeBill(f, owner) {
-  let r = null;
+  let kind = env, r = null;
   if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-    try { r = await readBillPdf(f); } catch (e) { console.warn(e); }
+    try { ({ kind, r } = await readAnyPdf(f)); } catch (e) { console.warn(e); }
   }
-  if (!r) return { status: 'bad', owner };
+  if (!r) return { status: 'bad', kind, owner };
+  if (kind === 'phone') return storePhone(f, r, owner);
   // A la vivienda que ya tenga ese CUPS
   const target = (r.cups && data.profiles.find((p) => p.bills.some((x) => x.cups === r.cups))) || owner || data.profiles[0];
   const ok = billCheck(r).ok && r.start && r.end && r.kwhTotal;
-  if (!ok) return { status: 'review', prefill: r, owner: target };
+  if (!ok) return { status: 'review', kind, prefill: r, owner: target };
   const dup = target.bills.find((x) => sameBill(x, r));
   // Si ya estaba y cuadraba, no se toca; si se guardó con errores, la nueva lectura la sustituye
-  if (dup && dup.read && billCheck(dup).ok) return { status: 'skip', bill: dup };
+  if (dup && dup.read && billCheck(dup).ok) return { status: 'skip', kind, bill: dup };
   const id = uid();
   await files.put(id, f);
   const bill = normBill({ ...r, read: true, file: fileRef(id, f) });
@@ -1913,33 +2028,81 @@ async function storeBill(f, owner) {
     target.bills = target.bills.filter((x) => !x.demo && x !== dup); // los datos de ejemplo se quitan al subir los reales
     target.bills.push(bill);
   });
-  return { status: 'done', bill };
+  return { status: 'done', kind, bill };
 }
-// folder: al revisar una carpeta entera se saltan sin preguntar los PDF que no son facturas de la luz
+async function storePhone(f, r, owner) {
+  const kind = 'phone';
+  // A la vivienda que ya tenga ese contrato (identificador de acceso)
+  const target = (r.access && data.profiles.find((p) => p.phones.some((x) => x.access === r.access))) || owner || data.profiles[0];
+  if (!phoneCheck(r).ok) return { status: 'review', kind, prefill: r, owner: target };
+  const dup = target.phones.find((x) => samePhone(x, r));
+  if (dup && dup.read) return { status: 'skip', kind, bill: dup };
+  const id = uid();
+  await files.put(id, f);
+  const bill = normPhone({ ...r, read: true, file: fileRef(id, f) });
+  change(() => { target.phones = [...target.phones.filter((x) => !x.demo && x !== dup), bill]; });
+  return { status: 'done', kind, bill };
+}
+// Una factura guardada, sea de luz o de teléfono
+const itemYear = (x) => (x.kind === 'phone' ? phYear(x.bill) : billYear(x.bill));
+const itemText = (x) => (x.kind === 'phone' ? `teléfono, ${MONTHS[phMonth(x.bill)]} ${phYear(x.bill)}` : `luz, ${billPeriod(x.bill)}`);
+const itemTotal = (x) => (x.kind === 'phone' ? phTotal(x.bill) : billTotal(x.bill));
+const itemExtra = (x) => (x.kind === 'phone' && phExtra(x.bill) >= 1 ? ` · ${money(phExtra(x.bill))} de extras` : '');
+function openItems(done) {
+  const x = done[0], one = done.length === 1;
+  useEnv(x.kind);
+  if (x.kind === 'phone') go(one && findPhone(x.bill.id) ? `tbill:${x.bill.id}` : 'tbills', 'forward');
+  else go(one && findBill(x.bill.id) ? `bill:${x.bill.id}` : 'bills', 'forward');
+}
+const reviewSheet = (x, resolve, counter) => (x.kind === 'phone' ? openPhoneSheet : openBillSheet)(null, x.owner, x.file, x.prefill, resolve, counter);
+// Botones para elegir archivos o una carpeta: los mismos en los dos entornos (la app sabe qué es cada PDF)
+const pickHTML = () => `
+      <label class="add-btn file-pick main-pick">${icon('upload', 18)} <span>Elegir PDF de facturas</span>
+        <input type="file" class="multi-pick" accept="application/pdf,image/*" multiple hidden>
+      </label>
+      ${canPickFolder ? `<label class="add-btn file-pick">${icon('documents', 18)} <span>Revisar una carpeta</span>
+        <input type="file" class="dir-pick" webkitdirectory hidden>
+      </label>` : ''}
+      <p class="muted small">De luz o de teléfono e internet: la app sabe cuál es cada una. Puedes elegir varias a la vez, o una carpeta entera (entran solo las que falten). Si alguna no cuadra, podrás revisarla.</p>
+      <p class="opt-label">O a mano</p>`;
+function bindPicks(back, owner) {
+  back.querySelector('.multi-pick')?.addEventListener('change', (e) => {
+    const fl = e.target.files;
+    if (!fl.length) return;
+    closeSheet();
+    importFiles(fl, owner);
+  });
+  back.querySelector('.dir-pick')?.addEventListener('change', (e) => {
+    const fl = [...e.target.files].filter((f) => /\.pdf$/i.test(f.name) && !f.name.startsWith('.'));
+    closeSheet();
+    if (!fl.length) return void showToast('En esa carpeta no hay ningún PDF.', { warn: true });
+    importFiles(fl, owner, { folder: true });
+  });
+}
+// folder: al revisar una carpeta entera se saltan sin preguntar los PDF que no son facturas
 async function importFiles(fileList, owner, { folder = false } = {}) {
   const list = [...fileList];
   const done = [], skipped = [], review = [];
   showToast(`Leyendo ${list.length === 1 ? 'el archivo' : `${list.length} archivos`}…`);
   for (const f of list) {
     const r = await storeBill(f, owner);
-    if (r.status === 'done') done.push(r.bill);
-    else if (r.status === 'skip') skipped.push(billPeriod(r.bill));
-    else if (r.status === 'review' || !folder) review.push({ file: f, prefill: r.prefill ?? null, owner: r.owner });
+    if (r.status === 'done') done.push(r);
+    else if (r.status === 'skip') skipped.push(itemText(r));
+    else if (r.status === 'review' || !folder) review.push({ file: f, kind: r.kind, prefill: r.prefill ?? null, owner: r.owner });
   }
   if (done.length) {
-    selYear = Math.max(...done.map(billYear)); // al subir varias, se ve el año más reciente
-    done.forEach((b) => openYears.add(String(billYear(b))));
+    selYear = Math.max(...done.map(itemYear)); // al subir varias, se ve el año más reciente
+    done.forEach((x) => openYears.add(String(itemYear(x))));
   }
   const msg = [
-    done.length ? `${done.length === 1 ? 'Factura guardada' : `${done.length} facturas guardadas`}` : '',
+    done.length ? `${done.length === 1 ? `Factura guardada${itemExtra(done[0])}` : `${done.length} facturas guardadas`}` : '',
     skipped.length ? (skipped.length > 3 ? `${skipped.length} ya estaban` : `ya estaban: ${skipped.join(', ')}`) : '',
-    folder && !done.length && !skipped.length && !review.length ? 'No hay facturas de la luz en esa carpeta' : '',
+    folder && !done.length && !skipped.length && !review.length ? 'No hay facturas de luz ni de teléfono en esa carpeta' : '',
   ].filter(Boolean).join(' · ');
   if (msg) showToast(msg, { warn: !done.length });
-  if (done.length === 1 && !review.length) go(`bill:${done[0].id}`, 'forward');
-  else if (done.length) go('bills', screen === 'bills' ? null : 'forward');
+  if (done.length) openItems(review.length ? [done[0], ...done] : done);
   for (const [i, item] of review.entries()) {
-    await new Promise((resolve) => openBillSheet(null, item.owner, item.file, item.prefill, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
+    await new Promise((resolve) => reviewSheet(item, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
   }
 }
 
@@ -1970,14 +2133,7 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${existing ? 'Editar factura' : 'Subir facturas'}">
       <h2 class="sheet-title">${existing ? 'Editar factura' : prefill ? 'Revisa la factura' : pendingFile ? 'Factura a mano' : 'Subir facturas'}${counter ? ` <small class="muted">· ${counter}</small>` : ''}</h2>
       ${existing || pendingFile ? '' : `
-      <label class="add-btn file-pick main-pick">${icon('upload', 18)} <span>Elegir PDF de facturas de la luz</span>
-        <input type="file" class="multi-pick" accept="application/pdf,image/*" multiple hidden>
-      </label>
-      ${canPickFolder ? `<label class="add-btn file-pick">${icon('documents', 18)} <span>Revisar una carpeta</span>
-        <input type="file" class="dir-pick" webkitdirectory hidden>
-      </label>` : ''}
-      <p class="muted small">Puedes elegir varias a la vez, o una carpeta entera (entran solo las que falten): se leen solas (periodo, consumo por periodos, potencia, importes y total). Si alguna no cuadra o no se puede leer, podrás revisarla o meterla a mano.</p>
-      <p class="opt-label">O a mano</p>`}
+${pickHTML()}`}
       ${pendingFile && prefill ? `<p class="muted small">«${esc(pendingFile.name)}» se ha leído, pero ${!prefill.start || !prefill.end ? 'no se ha encontrado el periodo' : !prefill.kwhTotal ? 'no se ha encontrado el consumo' : 'sus conceptos no suman el total'}. Revísala con el PDF antes de guardar.</p>
       ${chk && prefill.total != null ? (chk.ok ? `<p class="small ok-line">${icon('check', 14)} Los conceptos suman el total (${money(prefill.total)})</p>`
         : `<p class="small warn-line">Conceptos: ${money(chk.sum)} · total impreso: ${money(prefill.total)}</p>`) : ''}` : ''}
@@ -2028,18 +2184,7 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
   };
   back.querySelectorAll('[class^="f-"]').forEach((i) => i.addEventListener('input', updateSum));
   updateSum();
-  q('.multi-pick')?.addEventListener('change', (e) => {
-    const fl = e.target.files;
-    if (!fl.length) return;
-    closeSheet();
-    importFiles(fl, owner);
-  });
-  q('.dir-pick')?.addEventListener('change', (e) => {
-    const fl = [...e.target.files].filter((f) => /\.pdf$/i.test(f.name) && !f.name.startsWith('.'));
-    closeSheet();
-    if (!fl.length) return void showToast('En esa carpeta no hay ningún PDF.', { warn: true });
-    importFiles(fl, owner, { folder: true });
-  });
+  bindPicks(back, owner);
   q('.one-pick')?.addEventListener('change', (e) => {
     pickedFile = e.target.files[0] || null;
     if (pickedFile) q('.fp-name').textContent = pickedFile.name;
@@ -2083,7 +2228,7 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
     openYears.add(String(selYear));
     closeSheet();
     showToast(existing ? 'Factura actualizada' : 'Factura guardada');
-    if (!existing) go(`bill:${s.id}`, 'forward');
+    if (!existing) { useEnv('energy'); go(`bill:${s.id}`, 'forward'); }
     else render();
     finish();
   });
@@ -2522,24 +2667,28 @@ function openOfferSheet(owner, existing, bills, split, paid) {
 // ---------- Documentos ----------
 function renderDocuments() {
   const profiles = viewProfiles();
-  const bills = sortBills(allBills(profiles).filter((b) => b.file));
-  const total = bills.reduce((a, x) => a + x.file.size, 0);
+  const lights = sortBills(allBills(profiles).filter((b) => b.file)), phones = sortPhones(allPhones(profiles).filter((b) => b.file));
+  const all = [...lights, ...phones], total = all.reduce((a, x) => a + x.file.size, 0);
   const el = document.createElement('div');
+  const group = (title, list, attr, color, ic, name) => (list.length ? `
+    <section class="group"><h2>${title} <span class="hint">· ${list.length}</span></h2>
+      <div class="blocks">${list.map((b) => `
+        <button class="block" type="button" ${attr}="${b.id}" style="--block-color:${color}">
+          <span class="cat-icon" style="color:${color}">${icon(ic)}</span>
+          <span class="cat-text"><span class="cat-name">${esc(name(b))}</span><span class="muted small">${esc(b.file.name)} · ${sizeText(b.file.size)}</span></span>
+          <span class="chev">${icon('chevron', 16)}</span>
+        </button>`).join('')}</div>
+    </section>` : '');
+  const parts = [group('Energía', lights, 'data-doc', '#f59e0b', 'bills', billPeriod), group('Telefonía', phones, 'data-tdoc', '#3b82f6', 'tbills', (b) => phTitle(b).replace('Factura de ', '').replace(/^./, (x) => x.toUpperCase()))];
   el.innerHTML = `
     <section class="hero compact">
       <p class="label">Documentos guardados</p>
-      <p class="net">${bills.length}</p>
-      <p class="muted small">${bills.length ? `${sizeText(total)} en este dispositivo` : 'Los PDF de tus facturas aparecerán aquí.'}</p>
+      <p class="net">${all.length}</p>
+      <p class="muted small">${all.length ? `${sizeText(total)} en este dispositivo` : 'Los PDF de tus facturas aparecerán aquí.'}</p>
     </section>
-    <section class="group">
-      <div class="blocks">${bills.map((b) => `
-        <button class="block" type="button" data-doc="${b.id}" style="--block-color:#facc15">
-          <span class="cat-icon" style="color:#facc15">${icon('bills')}</span>
-          <span class="cat-text"><span class="cat-name">${esc(billPeriod(b))}</span><span class="muted small">${esc(b.file.name)} · ${sizeText(b.file.size)}</span></span>
-          <span class="chev">${icon('chevron', 16)}</span>
-        </button>`).join('') || '<p class="empty muted">No hay documentos.</p>'}</div>
-    </section>`;
+    ${(isPhone() ? parts.reverse() : parts).join('') || '<p class="empty muted">No hay documentos.</p>'}`;
   el.querySelectorAll('[data-doc]').forEach((btn) => btn.addEventListener('click', () => { const b = findBill(btn.dataset.doc).b; openFile(b.file, billTitle(b)); }));
+  el.querySelectorAll('[data-tdoc]').forEach((btn) => btn.addEventListener('click', () => { const b = findPhone(btn.dataset.tdoc).b; openFile(b.file, phTitle(b)); }));
   return el;
 }
 
@@ -2578,7 +2727,7 @@ function loadDemo() {
   showToast('Datos de ejemplo cargados');
 }
 function clearDemo() {
-  change(() => { data.profiles.forEach((p) => { p.bills = p.bills.filter((b) => !b.demo); p.offers = p.offers.filter((o) => !/de ejemplo/.test(o.name)); }); });
+  change(() => { data.profiles.forEach((p) => { p.bills = p.bills.filter((b) => !b.demo); p.offers = p.offers.filter((o) => !/de ejemplo/.test(o.name)); p.phones = p.phones.filter((b) => !b.demo); p.phoneOffers = p.phoneOffers.filter((o) => !/de ejemplo/.test(o.name)); }); });
   render();
   showToast('Datos de ejemplo borrados', { action: { label: 'Deshacer', run: undo } });
 }
@@ -2586,7 +2735,7 @@ function clearDemo() {
 
 // ---------- Importar/exportar copia ----------
 // Un archivo con todas las nóminas y sus documentos (en base64) para pasarlo a otro dispositivo.
-const BACKUP_MARK = 'WattCTRL-copia';
+const BACKUP_MARKS = ['BillCTRL-copia', 'WattCTRL-copia']; // también las de cuando la app se llamaba WattCTRL
 const blobToB64 = (blob) => new Promise((resolve) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result).split(',')[1]);
@@ -2603,12 +2752,12 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 async function exportBackup() {
-  const out = { mark: BACKUP_MARK, version: APP_VERSION, at: new Date().toISOString(), data, files: {} };
-  for (const f of data.profiles.flatMap((p) => p.bills).map((x) => x.file).filter(Boolean)) {
+  const out = { mark: BACKUP_MARKS[0], version: APP_VERSION, at: new Date().toISOString(), data, files: {} };
+  for (const f of fileRefs()) {
     const blob = await files.get(f.id).catch(() => null);
     if (blob) out.files[f.id] = { type: blob.type, b64: await blobToB64(blob) };
   }
-  const name = `WattCTRL copia ${new Date().toISOString().slice(0, 10)}.txt`;
+  const name = `BillCTRL copia ${new Date().toISOString().slice(0, 10)}.txt`;
   const blob = new Blob([JSON.stringify(out)], { type: 'text/plain' });
   const file = new File([blob], name, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
@@ -2619,7 +2768,7 @@ async function exportBackup() {
 async function importBackup(file) {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch {}
-  if (obj?.mark !== BACKUP_MARK) return showToast('Ese archivo no es una copia de WattCTRL.', { warn: true });
+  if (!BACKUP_MARKS.includes(obj?.mark)) return showToast('Ese archivo no es una copia de BillCTRL.', { warn: true });
   if (!(await confirmSheet('Importar copia', 'Se sustituirán todas las facturas de este dispositivo por las de la copia.', 'Importar'))) return;
   await files.clear().catch(() => {});
   for (const [id, f] of Object.entries(obj.files || {})) {
@@ -2726,17 +2875,24 @@ const syncErrorText = (err) => ({
   'not-configured': 'Falta conectar la base de datos en Vercel (Storage → Upstash Redis).',
 }[err.message] || 'No se pudo conectar con la nube. Se reintentará.');
 
-const hasAnyData = () => data.profiles.some((p) => p.bills.some((b) => !b.demo) || p.offers.length);
+const hasAnyData = () => data.profiles.some((p) => [...p.bills, ...p.phones].some((b) => !b.demo) || p.offers.length || p.phoneOffers.length);
 // Archivos a los que apuntan los datos (facturas)
-const fileRefs = () => data.profiles.flatMap((p) => p.bills).map((x) => x.file).filter(Boolean);
+const fileRefs = () => data.profiles.flatMap((p) => [...p.bills, ...p.phones]).map((x) => x.file).filter(Boolean);
 
 function applyRemote(obj) {
+  // Un dispositivo con la versión anterior (WattCTRL) guarda sin la parte de telefonía: se conserva la de aquí
+  let healed = false;
+  (obj?.profiles || []).forEach((p) => {
+    const mine = 'phones' in p ? null : profileById(p.id);
+    if (mine?.phones.length || mine?.phoneOffers.length) { p.phones = mine.phones; p.phoneOffers = mine.phoneOffers; healed = true; }
+  });
   data = normData(obj);
+  if (healed && sync) sync.dirty = true;
   save(STORAGE_KEY, data);
   undoStack.length = 0; // los cambios llegados de otro dispositivo no se deshacen desde aquí
   updateUndoBtn();
   if (!validView(viewId)) viewId = data.profiles[0].id;
-  if (screen.startsWith('bill:') && !findBill(screen.slice(5))) screen = 'bills';
+  fixDetail();
   render();
 }
 
@@ -2900,7 +3056,7 @@ const deviceId = () => {
 };
 let inboxBusy = false;
 const inboxLater = new Set(); // facturas que se dejaron sin revisar: se vuelven a ofrecer al abrir la app otra vez
-const countBills = () => data.profiles.reduce((a, p) => a + p.bills.length, 0);
+const countBills = () => data.profiles.reduce((a, p) => a + p.bills.length + p.phones.length, 0);
 
 async function checkInbox() {
   // Ni con la app bloqueada ni con una ventana abierta (se cerraría lo que se esté escribiendo)
@@ -2921,23 +3077,22 @@ async function checkInbox() {
       if (sync !== account) return;
       const r = await storeBill(f, null);
       if (r.status === 'review') { review.push({ ...r, id: it.id, file: f }); continue; }
-      if (r.status === 'done') done.push(r.bill);
-      if (r.status === 'bad') showToast(`«${name}» no parece una factura de la luz: no se ha guardado.`, { warn: true });
+      if (r.status === 'done') done.push(r);
+      if (r.status === 'bad') showToast(`«${name}» no parece una factura de luz ni de teléfono: no se ha guardado.`, { warn: true });
       finished.push(it.id);
     }
     // Primero la nube y después se vacía la bandeja: si algo falla, la factura sigue ahí
     if (!done.length || await flushSync()) for (const id of finished) await syncCall('inbox-done', { id });
     if (done.length) {
-      done.forEach((b) => openYears.add(String(billYear(b))));
-      selYear = Math.max(...done.map(billYear));
+      done.forEach((x) => openYears.add(String(itemYear(x))));
+      selYear = Math.max(...done.map(itemYear));
       render();
-      const b = done[0];
-      showToast(done.length === 1 ? `Factura nueva guardada: ${billPeriod(b)}, ${money(billTotal(b))}` : `${done.length} facturas nuevas guardadas`,
-        { action: { label: 'Ver', run: () => go(done.length === 1 && findBill(b.id) ? `bill:${b.id}` : 'bills', 'forward') } });
+      showToast(done.length === 1 ? `Factura nueva guardada: ${itemText(done[0])}, ${money(itemTotal(done[0]))}${itemExtra(done[0])}` : `${done.length} facturas nuevas guardadas`,
+        { action: { label: 'Ver', run: () => openItems(done) } });
     }
     for (const [i, item] of review.entries()) {
       const before = countBills();
-      await new Promise((resolve) => openBillSheet(null, item.owner, item.file, item.prefill, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
+      await new Promise((resolve) => reviewSheet(item, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
       if (sync !== account) return;
       if (countBills() > before && await flushSync()) await syncCall('inbox-done', { id: item.id });
       else inboxLater.add(item.id);
@@ -2997,13 +3152,13 @@ function openAutoSheet() {
     back.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Facturas automáticas">
         <h2 class="sheet-title">Facturas automáticas</h2>
-        <p class="muted small"><b>InboxCTRL</b>, el programa de tu Mac, vigila la carpeta de facturas de la luz. Cuando aparece una nueva, la cifra y la manda aquí: se lee y se guarda sola al abrir la app.</p>
+        <p class="muted small"><b>InboxCTRL</b>, el programa de tu Mac, vigila las carpetas de facturas de la luz y del teléfono. Cuando aparece una nueva, la cifra y la manda aquí: se lee y se guarda sola al abrir la app.</p>
         ${!sync ? `<p>Para usarlo hace falta la sincronización en la nube.</p>
         <div class="choice-list"><button class="text-btn done-btn a-sync" type="button">Activar la nube</button>` : `
         <p class="small a-mac">${!info ? 'Consultando…' : !info.seenAt ? 'El Mac aún no se ha conectado con esta cuenta: añade la conexión en InboxCTRL.' : `Mac: última conexión ${agoText(info.seenAt)}${info.lastAt ? ` · última factura recibida ${agoText(info.lastAt)}` : ''}${info.pending ? ` · ${info.pending} por recoger` : ''}`}</p>
         <p class="small">Avisos en este dispositivo: <b>${on ? 'activados' : 'desactivados'}</b></p>
         <p class="small muted a-note" role="status">${esc(note || (!canPush() ? (ios ? 'Para recibir avisos, añade la app a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y ábrela desde allí.' : 'Este navegador no admite avisos.')
-          : Notification.permission === 'denied' ? 'Las notificaciones están bloqueadas para WattCTRL: actívalas en los ajustes del dispositivo.' : ''))}</p>
+          : Notification.permission === 'denied' ? 'Las notificaciones están bloqueadas para BillCTRL: actívalas en los ajustes del dispositivo.' : ''))}</p>
         <div class="choice-list">
           ${on ? `<button class="text-btn done-btn a-test" type="button">Probar el aviso</button>
           <button class="text-btn a-off" type="button">Desactivar avisos</button>`
@@ -3165,9 +3320,9 @@ function openInfoSheet() {
   back.innerHTML = `
     <div class="sheet info-sheet" role="dialog" aria-modal="true" aria-label="Información">
       <span class="install-logo">${logoSVG(56)}</span>
-      <h2 class="sheet-title">WattCTRL</h2>
+      <h2 class="sheet-title">BillCTRL</h2>
       <p class="small muted">Versión ${APP_VERSION} · by OmT Finance</p>
-      <p class="small">Guarda tus facturas de la luz con su PDF: las lee solas, ordena sus datos y analiza tu consumo, el precio que pagas por cada kWh y si te compensa otra oferta.</p>
+      <p class="small">Guarda tus facturas de la luz y del teléfono e internet con su PDF: las lee solas, ordena sus datos y te dice qué pagas, cómo cambia y si te compensa otra oferta.</p>
       <p class="small muted">Tus facturas se guardan en este dispositivo. Con la sincronización en la nube activada, se cifran en tu dispositivo antes de subirse.</p>
       <div class="info-actions"><button type="button" class="done-btn" data-close>Cerrar</button></div>
     </div>`;

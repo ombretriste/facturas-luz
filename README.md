@@ -1,18 +1,23 @@
-# WattCTRL
+# BillCTRL
 
 *by OmT Finance*
 
-Versión **0.11.0**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
+Versión **1.0.0**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
 
-Web app (PWA) para guardar tus facturas de la luz: las lee solas desde el PDF, ordena sus datos y analiza el consumo, el precio y si te compensa otra oferta. Misma estructura y estética que PayCTRL, en amarillo eléctrico (ámbar → amarillo → limón).
+Web app (PWA) para las facturas de casa, con dos entornos: **Energía** (luz) y **Telefonía** (internet, móviles y televisión). Las lee solas desde el PDF, ordena sus datos, analiza lo que pagas y compara ofertas. Misma estructura y estética que PayCTRL.
+
+Hasta la 0.11 se llamaba WattCTRL. El repositorio, la dirección web y las claves internas (`watt:…`, sales `watt-…`, `prefix` de `inbox.json`) no cambian: de ellas dependen los datos guardados, la nube y InboxCTRL.
 
 - **Estilo Apple** por defecto (fondo liso, listas agrupadas, iconos en cuadrados de color, SF Pro Rounded, colores del sistema), con el estilo OmT de fondos de color como opción en Opciones de visualización, igual que UnderCTRL 2.0 y PayCTRL 2.0.
 - **Barra de arriba** con el icono, el nombre de la app y la vivienda al lado (como MarketCTRL y Up to 40 %); el nombre de cada pantalla va como título grande al principio de la página (el Resumen no lleva título).
 - **Resumen en modo tarjeta** (como Up to 40 %): gasto del año, anillo con el reparto (energía, potencia, impuestos, otros) y el €/kWh medio, y cuatro datos (kWh, kWh/día, €/día, solo energía). Al tocarla se abre el resumen completo en un emergente que cabe entero en la pantalla (se compacta solo con letra grande o pantallas bajas).
 - **iPad**: pestañas flotando abajo como menú de botones en una cápsula desplazable, viviendas en cápsula encima (como PayCTRL y UnderCTRL), y tablas (facturas, consumo por meses, precio por años y por factura) con letra algo mayor.
 - **Menú ⋯ por bloques** (como UnderCTRL): Documentos suelto; Ajustes (viviendas, visualización, seguridad), Nube y copias (sincronización, importar/exportar) y Ayuda (instrucciones, información) se despliegan uno a uno; Bloquear suelto al final.
-- **Facturas automáticas** (⋯ › Nube y copias): el programa del Mac InboxCTRL (común a las apps CTRL, en su propia carpeta; aquí solo la ficha `inbox.json`) vigila `~/Desktop/Facturas/Luz` y deja las facturas nuevas, cifradas con la clave de la cuenta, en una bandeja de la nube (`inbox-*` en `api/sync.js`). La app las recoge tras cada sincronización (`checkInbox`): las lee, las guarda, sube el resultado y solo entonces vacía la bandeja; un turno en el servidor evita que dos dispositivos guarden la misma. Las que no cuadran se abren para revisarlas. Aviso push vacío a los móviles (`api/_push.js`; el texto lo pone `sw.js`). La primera pasada manda todo lo que haya sin avisar.
+- **Facturas automáticas** (⋯ › Nube y copias): el programa del Mac InboxCTRL (común a las apps CTRL, en su propia carpeta; aquí solo la ficha `inbox.json`) vigila las carpetas de facturas (una conexión por carpeta) y deja las facturas nuevas, cifradas con la clave de la cuenta, en una bandeja de la nube (`inbox-*` en `api/sync.js`). La app las recoge tras cada sincronización (`checkInbox`): las lee, las guarda, sube el resultado y solo entonces vacía la bandeja; un turno en el servidor evita que dos dispositivos guarden la misma. Las que no cuadran se abren para revisarlas. Aviso push vacío a los móviles (`api/_push.js`; el texto lo pone `sw.js`). La primera pasada manda todo lo que haya sin avisar.
 - **Revisar una carpeta** (Subir facturas): elige una carpeta entera (en el iPhone, desde Archivos) y entran solo las que falten.
+- **Entornos** (`env`, `watt:env`): en el Resumen se cambia deslizando a los lados (`swipeEnv`, como las cuadrillas de BingAPP) o tocando su nombre. Cada uno tiene su color (`data-env`), sus pantallas y sus pestañas. «Toda la casa» suma lo que cuestan al mes.
+- **Telefonía** (`phone.js`): lector de Movistar (`parsePhoneLines`: conceptos con IVA, extras por línea, servicios, dispositivos y fechas), probado con 11 facturas de 2026, todas al céntimo; de otras compañías, el total y las fechas, siempre con revisión. Pantallas Facturas, Evolución (cuota y extras por mes, cambios con su motivo), Extras, Mi contrato y Comparar. Cuota = total − extras; cada factura cuenta en su mes de emisión.
+- La app distingue sola una factura de luz de una de teléfono (`readAnyPdf`), también las que llegan de InboxCTRL. Los datos de telefonía van en `phones` y `phoneOffers` de cada vivienda; si un dispositivo con la versión anterior los omite al sincronizar, se conservan (`applyRemote`).
 - **Tamaño de la letra** (Opciones de visualización): Normal, Grande (×1,12) o Muy grande (×1,25); todos los tamaños del CSS van como `calc(Npx * var(--fs))`, como en Mi comunidad.
 - **Entrada** con el icono animado (rayo blanco sobre degradado ámbar: aparece, se dibuja el rayo y lo recorre un brillo), el doble de rápida y Face ID / código / sin protección, como el resto de apps de OmT.
 - **Resumen** del año: gasto en luz, consumo, precio medio por kWh (todo incluido, con su variación frente al año anterior), gasto al día, consumo al día y a qué se va el dinero (energía, potencia, impuestos, otros). Bloques Facturas, Consumo, Precio y Comparar.
@@ -31,6 +36,7 @@ Web app (PWA) para guardar tus facturas de la luz: las lee solas desde el PDF, o
 | `index.html` | Estructura de la app |
 | `boot.js` | Tema y analítica antes de pintar (la CSP no permite scripts en línea) |
 | `vercel.json` | Cabeceras de seguridad (CSP, nosniff, sin referrer…) |
+| `phone.js` | Entorno Telefonía: lector, cálculos y pantallas (se carga antes que `app.js`) |
 | `app.js` | Lector de facturas, cálculos, pantallas, nube y seguridad |
 | `styles.css` | Estilos de PayCTRL con la paleta amarilla (al final, piezas propias) |
 | `api/sync.js` | Nube cifrada (Upstash Redis en Vercel) |

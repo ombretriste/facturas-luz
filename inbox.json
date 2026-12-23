@@ -1,1 +1,1 @@
-{ "name": "WattCTRL", "prefix": "watt", "types": ["pdf"], "what": "facturas de la luz", "folder": "Desktop/Facturas/Luz" }
+{ "name": "BillCTRL", "prefix": "watt", "types": ["pdf"], "what": "facturas de luz, teléfono e internet", "folder": "Desktop/Facturas/Teléfono" }
