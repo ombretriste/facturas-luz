@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1238,26 +1238,29 @@ const MENU = [
 // ---------- Logo ----------
 // Logo de BillCTRL (by OmT Finance): un recibo blanco con un rayo sobre un cuadrado redondeado con degradado ámbar, coral e índigo (energía y
 // telefonía). En la entrada el cuadrado aparece, el recibo se dibuja y un brillo lo recorre (clases lg-*, animadas solo dentro de .lockscreen).
+// Cada logo lleva identificadores propios: si se repiten, uno oculto (el de la barra durante la entrada) deja al otro sin color
+let logoN = 0;
 function logoSVG(size = 132) {
+  const n = ++logoN;
   return `
     <svg class="logo-mark" viewBox="0 0 120 120" width="${size}" height="${size}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <defs>
-        <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="lg-bg-${n}" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#f59e0b"/><stop offset=".48" stop-color="#ef5b6b"/><stop offset="1" stop-color="#4f46e5"/>
         </linearGradient>
-        <linearGradient id="lg-gloss" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="lg-gloss-${n}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
         </linearGradient>
-        <linearGradient id="lg-sh" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id="lg-sh-${n}" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
         </linearGradient>
-        <clipPath id="lg-clip"><rect x="0" y="0" width="120" height="120" rx="26.9"/></clipPath>
+        <clipPath id="lg-clip-${n}"><rect x="0" y="0" width="120" height="120" rx="26.9"/></clipPath>
       </defs>
       <g class="lg-tile">
-        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-bg)"/>
-        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-gloss)"/>
+        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-bg-${n})"/>
+        <rect x="0" y="0" width="120" height="120" rx="26.9" fill="url(#lg-gloss-${n})"/>
       </g>
-      <g clip-path="url(#lg-clip)"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#lg-sh)"/></g>
+      <g clip-path="url(#lg-clip-${n})"><rect class="lg-shine" x="-50" y="-10" width="34" height="140" fill="url(#lg-sh-${n})"/></g>
       <path class="lg-doc" pathLength="1" d="M33 23 H87 V97 L78 89 L69 97 L60 89 L51 97 L42 89 L33 97 Z" stroke="#fff" stroke-width="7"/>
       <path class="lg-fold" pathLength="1" d="M64 35 L48 58 H59 L56 77 L72 54 H61 Z" fill="#fff" stroke="#fff" stroke-width="3"/>
     </svg>`;

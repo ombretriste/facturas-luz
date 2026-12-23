@@ -2523,3 +2523,8 @@ body { overflow-x: clip; }
 .mrow-fields.two-col { display: grid; grid-template-columns: 1fr 1fr; }
 .cat-row[data-bill] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #view, .env-bar button i { transition: none; } }
+
+/* Entrada: nombre en negrita, como la barra de arriba y las otras apps (el estilo OmT sigue con letra fina) */
+:root[data-ui="apple"] .bm-omt b { font-weight: 700; }
+:root[data-ui="apple"] .bm-omt { font-weight: 700; letter-spacing: .005em; line-height: 1.05; }
+:root[data-ui="apple"] .bm-by { font-weight: 500; }

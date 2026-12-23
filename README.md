@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **1.0.2**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
+Versión **1.0.3**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
 
 Web app (PWA) para las facturas de casa, con dos entornos: **Energía** (luz) y **Telefonía** (internet, móviles y televisión). Las lee solas desde el PDF, ordena sus datos, analiza lo que pagas y compara ofertas. Misma estructura y estética que PayCTRL.
 
