@@ -1,5 +1,5 @@
 // Cache simple para que la app abra sin conexión.
-const CACHE = 'watt-v14';
+const CACHE = 'watt-v15';
 const ASSETS = ['./', 'index.html', 'boot.js', 'styles.css', 'app.js', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -28,4 +28,22 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request))
   );
+});
+
+// ---------- Avisos ----------
+// El push llega vacío (el servidor no conoce la factura): el texto se pone aquí.
+self.addEventListener('push', (e) => {
+  e.waitUntil(self.registration.showNotification('Nueva factura de la luz', {
+    body: 'Ábrela en WattCTRL: se lee y se guarda sola.',
+    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'watt-inbox', renotify: true,
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const [win] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!win) return self.clients.openWindow('./');
+    win.postMessage({ type: 'inbox' });
+    return win.focus();
+  })());
 });

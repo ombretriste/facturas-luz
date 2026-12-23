@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1030,6 +1030,7 @@ const HELP = [
     'En <b>Facturas › Subir facturas</b> (o el botón del Resumen) se eligen uno o varios PDF y se leen solos: periodo, días, comercializadora, peaje, potencia contratada, CUPS, consumo por periodos (punta, llano y valle) e importes de potencia, energía, descuentos, impuesto eléctrico, alquiler del contador, IVA y total.',
     'La app comprueba que los conceptos suman el total impreso. Si cuadra se guarda directamente; si no (o falta algún dato), se abre para que lo revises con el PDF.',
     'En las facturas conjuntas de <b>luz y gas</b> se toma solo la parte de la luz, con su parte del IVA.',
+    'Con <b>Revisar una carpeta</b> se elige una carpeta entera (en el iPhone, desde Archivos) y entran solo las facturas que falten.',
     'Las <b>fotos</b> no se leen: la factura se mete a mano y la imagen queda adjunta. Si subes una factura que ya tienes (mismo periodo o mismo número), no se duplica.',
   ] },
   { icon: 'summary', title: 'Resumen', items: [
@@ -1055,6 +1056,7 @@ const HELP = [
   ] },
   { icon: 'cloud', title: 'Nube y copias', items: [
     '<b>⋯ › Nube y copias › Sincronización en la nube</b>: con un usuario y una contraseña, tus datos y los PDF se guardan cifrados y se mantienen iguales en todos tus dispositivos. Para crear la cuenta hace falta la clave de registro. Si olvidas la contraseña, los datos de la nube no se pueden recuperar.',
+    '<b>⋯ › Nube y copias › Facturas automáticas</b>: con la nube activada, el programa <b>InboxCTRL</b> de tu Mac vigila la carpeta donde guardas las facturas y manda aquí las nuevas, cifradas. Con los avisos activados llega una notificación, y al abrir la app la factura se lee y se guarda sola. El Mac tiene que estar encendido; si no, llega cuando lo enciendas.',
     '<b>⋯ › Nube y copias › Importar/exportar copia</b>: guarda todos los datos, documentos incluidos, en un archivo.',
     '<b>⋯ › Ajustes › Opciones de visualización</b>: modo oscuro, claro o automático y el fondo.',
   ] },
@@ -1097,6 +1099,7 @@ const MENU = [
   ] },
   { label: 'Nube y copias', icon: 'cloud', items: [
     { label: 'Sincronización en la nube', run: () => openSyncSheet() },
+    { label: 'Facturas automáticas', run: () => openAutoSheet() },
     { label: 'Importar/exportar copia', run: () => openBackupSheet() },
   ] },
   { label: 'Ayuda', icon: 'help', items: [
@@ -1884,33 +1887,44 @@ function renderBill(b, p) {
 // ---------- Subir facturas ----------
 // Los PDF se leen solos. Si cuadran (conceptos = total, con periodo y consumo) se guardan; si no,
 // se revisan de una en una. Una foto o un PDF que no se puede leer se mete a mano.
+// Elegir una carpeta entera (en el iPhone, desde Archivos; Safari no deja recordarla)
+const canPickFolder = 'webkitdirectory' in document.createElement('input');
 const fileRef = (id, f) => ({ id, name: f.name, type: f.type || 'application/pdf', size: f.size });
 const sameBill = (x, r) => (r.number && x.number === r.number) || (x.start === r.start && x.end === r.end && !!r.start);
-async function importFiles(fileList, owner) {
+// Lee un PDF y, si cuadra, lo guarda en su vivienda. Devuelve { status, … }:
+// 'done' (guardada), 'skip' (ya estaba), 'review' (no cuadra o falta algo) o 'bad' (no es una factura legible).
+async function storeBill(f, owner) {
+  let r = null;
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+    try { r = await readBillPdf(f); } catch (e) { console.warn(e); }
+  }
+  if (!r) return { status: 'bad', owner };
+  // A la vivienda que ya tenga ese CUPS
+  const target = (r.cups && data.profiles.find((p) => p.bills.some((x) => x.cups === r.cups))) || owner || data.profiles[0];
+  const ok = billCheck(r).ok && r.start && r.end && r.kwhTotal;
+  if (!ok) return { status: 'review', prefill: r, owner: target };
+  const dup = target.bills.find((x) => sameBill(x, r));
+  // Si ya estaba y cuadraba, no se toca; si se guardó con errores, la nueva lectura la sustituye
+  if (dup && dup.read && billCheck(dup).ok) return { status: 'skip', bill: dup };
+  const id = uid();
+  await files.put(id, f);
+  const bill = normBill({ ...r, read: true, file: fileRef(id, f) });
+  change(() => {
+    target.bills = target.bills.filter((x) => !x.demo && x !== dup); // los datos de ejemplo se quitan al subir los reales
+    target.bills.push(bill);
+  });
+  return { status: 'done', bill };
+}
+// folder: al revisar una carpeta entera se saltan sin preguntar los PDF que no son facturas de la luz
+async function importFiles(fileList, owner, { folder = false } = {}) {
   const list = [...fileList];
   const done = [], skipped = [], review = [];
   showToast(`Leyendo ${list.length === 1 ? 'el archivo' : `${list.length} archivos`}…`);
   for (const f of list) {
-    let r = null;
-    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-      try { r = await readBillPdf(f); } catch (e) { console.warn(e); }
-    }
-    if (!r) { review.push({ file: f, prefill: null, owner }); continue; }
-    // A la vivienda que ya tenga ese CUPS
-    const target = (r.cups && data.profiles.find((p) => p.bills.some((x) => x.cups === r.cups))) || owner || data.profiles[0];
-    const ok = billCheck(r).ok && r.start && r.end && r.kwhTotal;
-    if (!ok) { review.push({ file: f, prefill: r, owner: target }); continue; }
-    const dup = target.bills.find((x) => sameBill(x, r));
-    // Si ya estaba y cuadraba, no se toca; si se guardó con errores, la nueva lectura la sustituye
-    if (dup && dup.read && billCheck(dup).ok) { skipped.push(billPeriod(dup)); continue; }
-    const id = uid();
-    await files.put(id, f);
-    change(() => {
-      target.bills = target.bills.filter((x) => !x.demo && x !== dup); // los datos de ejemplo se quitan al subir los reales
-      const b = normBill({ ...r, read: true, file: fileRef(id, f) });
-      target.bills.push(b);
-      done.push(b);
-    });
+    const r = await storeBill(f, owner);
+    if (r.status === 'done') done.push(r.bill);
+    else if (r.status === 'skip') skipped.push(billPeriod(r.bill));
+    else if (r.status === 'review' || !folder) review.push({ file: f, prefill: r.prefill ?? null, owner: r.owner });
   }
   if (done.length) {
     selYear = Math.max(...done.map(billYear)); // al subir varias, se ve el año más reciente
@@ -1918,7 +1932,8 @@ async function importFiles(fileList, owner) {
   }
   const msg = [
     done.length ? `${done.length === 1 ? 'Factura guardada' : `${done.length} facturas guardadas`}` : '',
-    skipped.length ? `ya estaban: ${skipped.join(', ')}` : '',
+    skipped.length ? (skipped.length > 3 ? `${skipped.length} ya estaban` : `ya estaban: ${skipped.join(', ')}`) : '',
+    folder && !done.length && !skipped.length && !review.length ? 'No hay facturas de la luz en esa carpeta' : '',
   ].filter(Boolean).join(' · ');
   if (msg) showToast(msg, { warn: !done.length });
   if (done.length === 1 && !review.length) go(`bill:${done[0].id}`, 'forward');
@@ -1958,7 +1973,10 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
       <label class="add-btn file-pick main-pick">${icon('upload', 18)} <span>Elegir PDF de facturas de la luz</span>
         <input type="file" class="multi-pick" accept="application/pdf,image/*" multiple hidden>
       </label>
-      <p class="muted small">Puedes elegir varias a la vez: se leen solas (periodo, consumo por periodos, potencia, importes y total). Si alguna no cuadra o no se puede leer, podrás revisarla o meterla a mano.</p>
+      ${canPickFolder ? `<label class="add-btn file-pick">${icon('documents', 18)} <span>Revisar una carpeta</span>
+        <input type="file" class="dir-pick" webkitdirectory hidden>
+      </label>` : ''}
+      <p class="muted small">Puedes elegir varias a la vez, o una carpeta entera (entran solo las que falten): se leen solas (periodo, consumo por periodos, potencia, importes y total). Si alguna no cuadra o no se puede leer, podrás revisarla o meterla a mano.</p>
       <p class="opt-label">O a mano</p>`}
       ${pendingFile && prefill ? `<p class="muted small">«${esc(pendingFile.name)}» se ha leído, pero ${!prefill.start || !prefill.end ? 'no se ha encontrado el periodo' : !prefill.kwhTotal ? 'no se ha encontrado el consumo' : 'sus conceptos no suman el total'}. Revísala con el PDF antes de guardar.</p>
       ${chk && prefill.total != null ? (chk.ok ? `<p class="small ok-line">${icon('check', 14)} Los conceptos suman el total (${money(prefill.total)})</p>`
@@ -2015,6 +2033,12 @@ function openBillSheet(existing = null, owner = currentProfile(), pendingFile = 
     if (!fl.length) return;
     closeSheet();
     importFiles(fl, owner);
+  });
+  q('.dir-pick')?.addEventListener('change', (e) => {
+    const fl = [...e.target.files].filter((f) => /\.pdf$/i.test(f.name) && !f.name.startsWith('.'));
+    closeSheet();
+    if (!fl.length) return void showToast('En esa carpeta no hay ningún PDF.', { warn: true });
+    importFiles(fl, owner, { folder: true });
   });
   q('.one-pick')?.addEventListener('change', (e) => {
     pickedFile = e.target.files[0] || null;
@@ -2782,6 +2806,7 @@ async function syncNow({ interactive = false } = {}) {
     syncError = '';
     saveSync();
     setTimeout(weeklyBackup, 0);
+    setTimeout(checkInbox, 0);
     return true;
   } catch (err) {
     console.warn(err);
@@ -2861,6 +2886,155 @@ function chooseSheet(title, text, options) {
   });
 }
 
+// ---------- Facturas automáticas ----------
+// El programa del Mac InboxCTRL (común a las apps CTRL; ficha en inbox.json) vigila la carpeta de facturas y deja las nuevas, cifradas con la
+// clave de la cuenta, en una bandeja de la nube. Aquí se recogen tras cada sincronización: se leen, se
+// guardan, se sube el resultado y solo entonces se quitan de la bandeja. Un turno en el servidor evita
+// que dos dispositivos abiertos a la vez guarden la misma.
+const PUSH_KEY = 'watt:push';
+let pushState = load(PUSH_KEY, null); // { device, on, at }
+const savePush = () => save(PUSH_KEY, pushState);
+const deviceId = () => {
+  if (!pushState?.device) { pushState = { on: false, at: 0, ...pushState, device: hex(crypto.getRandomValues(new Uint8Array(16))) }; savePush(); }
+  return pushState.device;
+};
+let inboxBusy = false;
+const inboxLater = new Set(); // facturas que se dejaron sin revisar: se vuelven a ofrecer al abrir la app otra vez
+const countBills = () => data.profiles.reduce((a, p) => a + p.bills.length, 0);
+
+async function checkInbox() {
+  // Ni con la app bloqueada ni con una ventana abierta (se cerraría lo que se esté escribiendo)
+  if (!sync || inboxBusy || !unlocked || document.hidden || document.querySelector('.sheet-backdrop')) return;
+  inboxBusy = true;
+  const account = sync;
+  const done = [], review = [];
+  let taken = false;
+  try {
+    const device = deviceId();
+    const items = (await syncCall('inbox-take', { device })).items.filter((x) => !inboxLater.has(x.id));
+    taken = items.length > 0;
+    const finished = [];
+    for (const it of items) {
+      const { blob } = await syncCall('inbox-get', { id: it.id });
+      const name = new TextDecoder().decode(await decryptBytes(it.name));
+      const f = new File([await decryptBytes(blob)], name, { type: 'application/pdf' });
+      if (sync !== account) return;
+      const r = await storeBill(f, null);
+      if (r.status === 'review') { review.push({ ...r, id: it.id, file: f }); continue; }
+      if (r.status === 'done') done.push(r.bill);
+      if (r.status === 'bad') showToast(`«${name}» no parece una factura de la luz: no se ha guardado.`, { warn: true });
+      finished.push(it.id);
+    }
+    // Primero la nube y después se vacía la bandeja: si algo falla, la factura sigue ahí
+    if (!done.length || await flushSync()) for (const id of finished) await syncCall('inbox-done', { id });
+    if (done.length) {
+      done.forEach((b) => openYears.add(String(billYear(b))));
+      selYear = Math.max(...done.map(billYear));
+      render();
+      const b = done[0];
+      showToast(done.length === 1 ? `Factura nueva guardada: ${billPeriod(b)}, ${money(billTotal(b))}` : `${done.length} facturas nuevas guardadas`,
+        { action: { label: 'Ver', run: () => go(done.length === 1 && findBill(b.id) ? `bill:${b.id}` : 'bills', 'forward') } });
+    }
+    for (const [i, item] of review.entries()) {
+      const before = countBills();
+      await new Promise((resolve) => openBillSheet(null, item.owner, item.file, item.prefill, resolve, review.length > 1 ? `${i + 1} de ${review.length}` : ''));
+      if (sync !== account) return;
+      if (countBills() > before && await flushSync()) await syncCall('inbox-done', { id: item.id });
+      else inboxLater.add(item.id);
+    }
+  } catch (err) {
+    console.warn('bandeja de facturas', err);
+  } finally {
+    if (taken && sync) syncCall('inbox-free', { device: deviceId() }).catch(() => {});
+    inboxBusy = false;
+  }
+}
+// Sube los cambios pendientes ya (espera si hay otra sincronización en marcha). true si no queda nada por subir.
+async function flushSync() {
+  for (let i = 0; i < 3 && sync?.dirty; i++) {
+    for (let k = 0; syncBusy && k < 300; k++) await new Promise((r) => setTimeout(r, 100));
+    if (sync?.dirty) await syncNow();
+  }
+  return !!sync && !sync.dirty;
+}
+
+// Avisos: el push llega vacío y el texto lo pone sw.js. En el iPhone solo existen con la app instalada.
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function subscribePush() {
+  const { publicKey } = await syncCall('push-key');
+  const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  // Una suscripción hecha con otra clave no serviría: se rehace
+  if (sub && toB64(sub.options.applicationServerKey) !== toB64(key)) { await sub.unsubscribe(); sub = null; }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await syncCall('push-sub', { device: deviceId(), sub: sub.toJSON() });
+  pushState = { ...pushState, on: true, at: Date.now() };
+  savePush();
+}
+function stopPush() {
+  if (!pushState?.on) return;
+  if (sync) syncCall('push-del', { device: pushState.device }).catch(() => {});
+  pushState = { ...pushState, on: false };
+  savePush();
+}
+// El sistema puede cambiar la suscripción: una vez al día se vuelve a mandar
+function refreshPush() {
+  if (!sync || !pushState?.on || !canPush() || Notification.permission !== 'granted' || Date.now() - pushState.at < 864e5) return;
+  subscribePush().catch((err) => console.warn('avisos', err));
+}
+
+function openAutoSheet() {
+  const back = newSheet();
+  const agoText = (t) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 2 ? 'hace un momento' : m < 60 ? `hace ${m} min` : m < 48 * 60 ? `hace ${Math.round(m / 60)} h` : `el ${new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`;
+  };
+  let info = null, note = '';
+  const draw = () => {
+    const on = !!pushState?.on && canPush() && Notification.permission === 'granted';
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    back.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Facturas automáticas">
+        <h2 class="sheet-title">Facturas automáticas</h2>
+        <p class="muted small"><b>InboxCTRL</b>, el programa de tu Mac, vigila la carpeta de facturas de la luz. Cuando aparece una nueva, la cifra y la manda aquí: se lee y se guarda sola al abrir la app.</p>
+        ${!sync ? `<p>Para usarlo hace falta la sincronización en la nube.</p>
+        <div class="choice-list"><button class="text-btn done-btn a-sync" type="button">Activar la nube</button>` : `
+        <p class="small a-mac">${!info ? 'Consultando…' : !info.seenAt ? 'El Mac aún no se ha conectado con esta cuenta: añade la conexión en InboxCTRL.' : `Mac: última conexión ${agoText(info.seenAt)}${info.lastAt ? ` · última factura recibida ${agoText(info.lastAt)}` : ''}${info.pending ? ` · ${info.pending} por recoger` : ''}`}</p>
+        <p class="small">Avisos en este dispositivo: <b>${on ? 'activados' : 'desactivados'}</b></p>
+        <p class="small muted a-note" role="status">${esc(note || (!canPush() ? (ios ? 'Para recibir avisos, añade la app a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y ábrela desde allí.' : 'Este navegador no admite avisos.')
+          : Notification.permission === 'denied' ? 'Las notificaciones están bloqueadas para WattCTRL: actívalas en los ajustes del dispositivo.' : ''))}</p>
+        <div class="choice-list">
+          ${on ? `<button class="text-btn done-btn a-test" type="button">Probar el aviso</button>
+          <button class="text-btn a-off" type="button">Desactivar avisos</button>`
+          : canPush() && Notification.permission !== 'denied' ? '<button class="text-btn done-btn a-on" type="button">Activar avisos</button>' : ''}
+          <button class="text-btn a-check" type="button">Buscar facturas nuevas</button>`}
+          <button class="text-btn a-close" type="button">Cerrar</button>
+        </div>
+      </div>`;
+    const on$ = (sel, fn) => back.querySelector(sel)?.addEventListener('click', fn);
+    on$('.a-close', closeSheet);
+    on$('.a-sync', openSyncSheet);
+    on$('.a-check', async () => { closeSheet(); showToast('Buscando facturas nuevas…'); inboxLater.clear(); if (!(await syncNow({ interactive: true }))) return; const { pending } = await syncCall('inbox-info').catch(() => ({})); if (pending === 0) showToast('No hay facturas nuevas.'); });
+    on$('.a-off', () => { stopPush(); note = ''; draw(); });
+    on$('.a-on', async (e) => {
+      e.target.disabled = true;
+      try {
+        if (await Notification.requestPermission() === 'granted') { await subscribePush(); note = 'Listo: te avisaré cuando llegue una factura.'; }
+        else note = 'No se ha dado permiso para las notificaciones.';
+      } catch (err) { console.warn(err); note = 'No se han podido activar los avisos. Inténtalo de nuevo con conexión.'; }
+      draw();
+    });
+    on$('.a-test', async () => {
+      try { note = (await syncCall('push-test', { device: deviceId() })).sent ? 'Aviso enviado: debería llegar en unos segundos.' : 'No se ha podido enviar. Desactiva los avisos y vuelve a activarlos.'; }
+      catch (err) { note = syncErrorText(err); }
+      draw();
+    });
+  };
+  draw();
+  if (sync) syncCall('inbox-info').then((x) => { info = x; }).catch(() => { info = { seenAt: null }; note = 'No se pudo conectar con la nube.'; }).then(() => { if (back.isConnected) draw(); });
+}
+
 // Pantalla de la cuenta: crear, entrar o ver el estado.
 function openSyncSheet() {
   const back = newSheet();
@@ -2894,6 +3068,7 @@ function openSyncSheet() {
     });
     back.querySelector('.s-logout').addEventListener('click', () => {
       if (!confirm('¿Desconectar este dispositivo? Los datos se quedan en él, pero dejarán de sincronizarse.')) return;
+      stopPush(); // este dispositivo deja de recibir avisos de la cuenta
       sync = null;
       saveSync();
       closeSheet();
@@ -3166,8 +3341,11 @@ if (effectiveLevel() === 'none') {
 } else autoEntry = false;
 // Con la nube activada: sincroniza al abrir y luego cada 3 minutos (solo con la app a la vista).
 if (sync) syncNow();
+refreshPush();
 setInterval(() => { if (sync && !document.hidden) syncNow(); }, SYNC_EVERY_MS);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Al tocar un aviso con la app ya abierta: se recoge la factura
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'inbox') syncNow(); });
 }
