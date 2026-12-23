@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **1.0.3**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
+Versión **1.0.4**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
 
 Web app (PWA) para las facturas de casa, con dos entornos: **Energía** (luz) y **Telefonía** (internet, móviles y televisión). Las lee solas desde el PDF, ordena sus datos, analiza lo que pagas y compara ofertas. Misma estructura y estética que PayCTRL.
 
@@ -40,6 +40,7 @@ Hasta la 0.11 se llamaba WattCTRL. El repositorio, la dirección web y las clave
 | `app.js` | Lector de facturas, cálculos, pantallas, nube y seguridad |
 | `styles.css` | Estilos de PayCTRL con la paleta amarilla (al final, piezas propias) |
 | `api/sync.js` | Nube cifrada (Upstash Redis en Vercel) |
+| `api/_guard.js` | Contraseña y límite de intentos (por cuenta y conexión); lo usa `api/sync.js` |
 | `api/_push.js` | Avisos push (VAPID); lo usa `api/sync.js` |
 | `inbox.json` | Ficha para InboxCTRL: nombre, prefijo de la cuenta, tipos de archivo y carpeta propuesta |
 | `vendor/` | pdf.js 3.11.174 (Apache 2.0) |

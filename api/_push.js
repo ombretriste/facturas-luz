@@ -6,7 +6,8 @@
 const crypto = globalThis.crypto || require('crypto').webcrypto;
 const PUSH_TTL_S = 7 * 24 * 3600; // con el móvil apagado, el aviso aún llega durante una semana
 // Solo se llama a los servicios push de los navegadores (la dirección la manda el dispositivo)
-const PUSH_HOSTS = /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|.+\.(push\.apple\.com|push\.services\.mozilla\.com|notify\.windows\.com))$/;
+const PUSH_TIMEOUT_MS = 5000;
 
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const utf8 = (s) => new TextEncoder().encode(s);
@@ -14,7 +15,7 @@ const utf8 = (s) => new TextEncoder().encode(s);
 function validSub(sub) {
   try {
     const u = new URL(sub.endpoint);
-    return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && sub.endpoint.length < 2000;
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.test(u.hostname) && sub.endpoint.length < 2000;
   } catch { return false; }
 }
 
@@ -36,6 +37,7 @@ async function vapidKeys(redis) {
 }
 
 async function send(redis, sub, subject) {
+  if (!validSub(sub)) return 410; // no es de un servicio push: se olvida
   const { key, publicKey } = await vapidKeys(redis);
   const head = b64u(utf8(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
   const body = b64u(utf8(JSON.stringify({ aud: new URL(sub.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject })));
@@ -43,6 +45,8 @@ async function send(redis, sub, subject) {
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: { Authorization: `vapid t=${head}.${body}.${b64u(sig)}, k=${publicKey}`, TTL: String(PUSH_TTL_S), Urgency: 'high', 'Content-Length': '0' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
   });
   return res.status;
 }

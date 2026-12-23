@@ -52,9 +52,7 @@ const MAX_INBOX = 150;         // facturas en espera por cuenta
 const MAX_DEVICES = 20;        // dispositivos con avisos por cuenta
 const TAKE_S = 120;            // turno para recoger: evita que dos dispositivos guarden la misma factura
 const FILE_ID = /^[a-z0-9]{6,40}$/;
-const MAX_FAILS = 10;          // intentos fallidos de contraseña…
-const FAIL_WINDOW_S = 15 * 60; // …por cada 15 minutos
-const HEX64 = /^[a-f0-9]{64}$/;
+const SIGNUP_WINDOW_S = 15 * 60;
 // Clave de registro para crear cuentas nuevas. Se guarda solo su SHA-256; se puede cambiar
 // sin tocar el código con la variable de entorno SIGNUP_CODE (texto) en Vercel.
 const SIGNUP_CODE_SHA256 = 'ac1d2e03863dfb13990eb55aff6af1041c1b837f64c9f9fd5926bc7347c5c3db';
@@ -71,6 +69,7 @@ redis.call('HSET', KEYS[1], 'blob', ARGV[2], 'rev', rev + 1, 'at', ARGV[3])
 return {1, rev + 1}`;
 
 const push = require('./_push.js');
+const { sha256hex, checkAccount, AUTH_ERRORS, isHex64 } = require('./_guard.js');
 
 async function redis(...command) {
   const res = await fetch(REDIS_URL, {
@@ -83,11 +82,6 @@ async function redis(...command) {
   return json.result;
 }
 
-async function sha256hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 // Comparación en tiempo constante.
 function sameHex(a, b) {
   if (typeof a !== 'string' || a.length !== b.length) return false;
@@ -98,14 +92,8 @@ function sameHex(a, b) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  // Comprobación (abrir /api/sync en el navegador): dice si hay base de datos y qué variables
-  // de base de datos ve el servidor (solo los nombres, nunca sus valores).
-  if (req.method === 'GET') {
-    return res.status(200).json({
-      configured: !!(REDIS_URL && REDIS_TOKEN),
-      vars: Object.keys(process.env).filter((k) => /KV|REDIS|UPSTASH|REST_API/.test(k)).sort(),
-    });
-  }
+  // Comprobación (abrir /api/sync en el navegador): dice si hay base de datos.
+  if (req.method === 'GET') return res.status(200).json({ configured: !!(REDIS_URL && REDIS_TOKEN) });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!REDIS_URL || !REDIS_TOKEN) return res.status(503).json({ error: 'not-configured' });
 
@@ -114,14 +102,11 @@ module.exports = async (req, res) => {
     try { body = JSON.parse(body); } catch { body = {}; }
   }
   const { action, user, auth } = body;
-  if (!HEX64.test(user || '') || !HEX64.test(auth || '')) return res.status(400).json({ error: 'bad-request' });
+  if (!isHex64(user) || !isHex64(auth)) return res.status(400).json({ error: 'bad-request' });
 
   const key = `watt:acct:${user}`;
-  const failKey = `watt:fail:${user}`;
 
   try {
-    const verifier = await sha256hex(auth);
-
     if (action === 'register') {
       // Límite por IP para que la clave de registro no se pueda adivinar probando.
       const ip = String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || 'desconocida').split(',')[0].trim();
@@ -131,26 +116,18 @@ module.exports = async (req, res) => {
       const given = await sha256hex(String(body.invite ?? '').trim());
       if (!sameHex(given, expected)) {
         await redis('INCR', ipKey);
-        await redis('EXPIRE', ipKey, FAIL_WINDOW_S);
+        await redis('EXPIRE', ipKey, SIGNUP_WINDOW_S);
         return res.status(403).json({ error: 'invite' });
       }
-      const created = await redis('HSETNX', key, 'verifier', verifier);
+      const created = await redis('HSETNX', key, 'verifier', await sha256hex(auth));
       if (!created) return res.status(409).json({ error: 'exists' });
       await redis('HSET', key, 'rev', 0, 'created', Date.now());
       return res.status(200).json({ rev: 0 });
     }
 
-    // Límite de intentos para frenar ataques de fuerza bruta a la contraseña.
-    const fails = Number(await redis('GET', failKey)) || 0;
-    if (fails >= MAX_FAILS) return res.status(429).json({ error: 'too-many' });
-
-    const stored = await redis('HGET', key, 'verifier');
-    if (!stored || !sameHex(stored, verifier)) {
-      await redis('INCR', failKey);
-      await redis('EXPIRE', failKey, FAIL_WINDOW_S);
-      return res.status(401).json({ error: 'auth' }); // mismo error si no existe: no revela usuarios
-    }
-    if (fails) await redis('DEL', failKey);
+    // Contraseña, con límite de intentos para frenar ataques de fuerza bruta (ver _guard.js).
+    const denied = await checkAccount(redis, req, user, auth);
+    if (denied) return res.status(denied).json({ error: AUTH_ERRORS[denied] });
 
     if (action === 'pull') {
       const [rev, blob, at] = await redis('HMGET', key, 'rev', 'blob', 'at');
