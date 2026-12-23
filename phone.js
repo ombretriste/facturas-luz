@@ -160,14 +160,6 @@ function houseMonth(year = selYear, profiles = viewProfiles()) {
   const e = yearAgg(year, profiles), t = phAgg(year, profiles);
   return { energy: e.days ? e.total / Math.max(1, e.days / 30.44) : 0, phone: t.avg };
 }
-function houseRow() {
-  const h = houseMonth();
-  if (!h.energy || !h.phone) return '';
-  return `<section class="house-row" aria-label="Gasto de la casa">
-    <span class="hr-ic">${icon('home', 20)}</span>
-    <span class="hr-text"><b>Toda la casa</b><small>Luz ${euro0(Math.round(h.energy))} + teléfono ${euro0(Math.round(h.phone))}</small></span>
-    <span class="hr-amt">${money(h.energy + h.phone)}<small>al mes en ${selYear}</small></span></section>`;
-}
 
 // ---------- Resumen ----------
 function phRing(t, size = 76) {
@@ -207,7 +199,6 @@ function renderPhoneSummary() {
       <span class="sc-foot"><span>${cur.length ? esc([...new Set(cur.map((b) => b.company))].join(' y ')) || 'Telefonía' : 'Sin facturas'}</span><span class="sc-tap">Ver resumen ${icon('chevron', 14)}</span></span>
     </button>
     ${yearSelector()}
-    ${houseRow()}
     ${has ? '' : `
     <section class="group demo-box"><div class="list demo-card">
       <p class="muted small">Todavía no has subido ninguna factura de teléfono o internet. Pulsa «Subir facturas» para añadir la primera o mira cómo queda con datos de ejemplo.</p>

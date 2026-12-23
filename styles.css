@@ -2516,15 +2516,6 @@ body { overflow-x: clip; }
 .env-bar button.on i { width: 20px; background: var(--accent); opacity: 1; }
 #view { transition: transform .22s ease, opacity .22s ease; }
 
-/* Lo que cuesta la casa al mes */
-.house-row { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-:root[data-ui="apple"] .house-row { border: 0; }
-.hr-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; color: #fff; background: linear-gradient(135deg, #f59e0b, #ef5b6b 50%, #4f46e5); }
-.hr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: calc(16px * var(--fs)); }
-.hr-text b { font-weight: 600; }
-.hr-text small, .hr-amt small { font-size: calc(12px * var(--fs)); font-weight: 400; color: var(--muted); }
-.hr-amt { display: flex; flex-direction: column; align-items: flex-end; font-family: ui-rounded, -apple-system, sans-serif; font-size: calc(18px * var(--fs)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
 /* Telefonía: contrato y formulario */
 .plan-row { justify-content: flex-start; gap: 12px; }
 .plan-row .cat-name { flex: 1; white-space: normal; overflow: visible; line-height: 1.35; }

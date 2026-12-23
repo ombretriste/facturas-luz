@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **1.0.1**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
+Versión **1.0.2**. Las correcciones y ajustes suben el último número; las novedades, el del medio.
 
 Web app (PWA) para las facturas de casa, con dos entornos: **Energía** (luz) y **Telefonía** (internet, móviles y televisión). Las lee solas desde el PDF, ordena sus datos, analiza lo que pagas y compara ofertas. Misma estructura y estética que PayCTRL.
 
@@ -15,7 +15,7 @@ Hasta la 0.11 se llamaba WattCTRL. El repositorio, la dirección web y las clave
 - **Menú ⋯ por bloques** (como UnderCTRL): Documentos suelto; Ajustes (viviendas, visualización, seguridad), Nube y copias (sincronización, importar/exportar) y Ayuda (instrucciones, información) se despliegan uno a uno; Bloquear suelto al final.
 - **Facturas automáticas** (⋯ › Nube y copias): el programa del Mac InboxCTRL (común a las apps CTRL, en su propia carpeta; aquí solo la ficha `inbox.json`) vigila las carpetas de facturas (una conexión por carpeta) y deja las facturas nuevas, cifradas con la clave de la cuenta, en una bandeja de la nube (`inbox-*` en `api/sync.js`). La app las recoge tras cada sincronización (`checkInbox`): las lee, las guarda, sube el resultado y solo entonces vacía la bandeja; un turno en el servidor evita que dos dispositivos guarden la misma. Va de 5 en 5 (`INBOX_BATCH`) y, si se corta, sigue donde estaba; cada PDF se cierra al leerlo (`readPdfPages`) para no agotar la memoria del móvil. Las que no cuadran se abren para revisarlas. Aviso push vacío a los móviles (`api/_push.js`; el texto lo pone `sw.js`). La primera pasada manda todo lo que haya sin avisar.
 - **Revisar una carpeta** (Subir facturas): elige una carpeta entera (en el iPhone, desde Archivos) y entran solo las que falten.
-- **Entornos** (`env`, `watt:env`): en el Resumen se cambia deslizando a los lados (`swipeEnv`, como las cuadrillas de BingAPP) o tocando su nombre. Cada uno tiene su color (`data-env`), sus pantallas y sus pestañas. «Toda la casa» suma lo que cuestan al mes.
+- **Entornos** (`env`, `watt:env`): en el Resumen se cambia deslizando a los lados (`swipeEnv`, como las cuadrillas de BingAPP) o tocando su nombre. Cada uno tiene su color (`data-env`), sus pantallas y sus pestañas. «Toda la casa» (lo que cuestan los dos al mes) está en el emergente de Telefonía.
 - **Telefonía** (`phone.js`): lector de Movistar (`parsePhoneLines`: conceptos con IVA, extras por línea, servicios, dispositivos y fechas), probado con 11 facturas de 2026, todas al céntimo; de otras compañías, el total y las fechas, siempre con revisión. Pantallas Facturas, Evolución (cuota y extras por mes, cambios con su motivo), Extras, Mi contrato y Comparar. Cuota = total − extras; cada factura cuenta en su mes de emisión.
 - La app distingue sola una factura de luz de una de teléfono (`readAnyPdf`), también las que llegan de InboxCTRL. Los datos de telefonía van en `phones` y `phoneOffers` de cada vivienda; si un dispositivo con la versión anterior los omite al sincronizar, se conservan (`applyRemote`).
 - **Tamaño de la letra** (Opciones de visualización): Normal, Grande (×1,12) o Muy grande (×1,25); todos los tamaños del CSS van como `calc(Npx * var(--fs))`, como en Mi comunidad.

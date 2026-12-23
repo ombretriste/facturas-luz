@@ -2,7 +2,7 @@
 
 // ---------- Configuración ----------
 // Versión de la app (se ve en la pantalla de inicio). Arreglos y ajustes: 1.0.x; novedades: 1.x.0.
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 // Uso de la app en Vercel Analytics: es una sola página, así que cada función se cuenta como una
 // página virtual. Solo se envía el nombre de la función, nunca datos de la app.
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
@@ -1138,7 +1138,7 @@ const HELP = [
   ] },
   { icon: 'swap', title: 'Energía y Telefonía', items: [
     'La app tiene dos entornos: <b>Energía</b> (luz) y <b>Telefonía</b> (internet, móviles y televisión). En el Resumen se cambia <b>deslizando la pantalla a los lados</b> o tocando su nombre arriba. Cada uno tiene su color y sus pantallas.',
-    '<b>Toda la casa</b> suma lo que cuestan los dos al mes, cuando hay facturas de ambos en ese año.',
+    'Al tocar la tarjeta de Telefonía se ve también <b>Toda la casa</b>: lo que cuestan los dos al mes, cuando hay facturas de ambos en ese año.',
     'Al subir facturas da igual en cuál estés: la app reconoce de qué es cada PDF y lo guarda en su sitio.',
   ] },
   { icon: 'users', title: 'Viviendas', items: [
@@ -1778,7 +1778,6 @@ function renderSummary() {
       <span class="sc-foot"><span>${months2(t)}</span><span class="sc-tap">Ver resumen ${icon('chevron', 14)}</span></span>
     </button>
     ${yearSelector()}
-    ${houseRow()}
     ${hasAny ? '' : `
     <section class="group demo-box">
       <div class="list demo-card">
